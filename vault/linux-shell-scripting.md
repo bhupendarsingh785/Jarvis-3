@@ -1,100 +1,150 @@
 # Linux shell scripting
 
-## Shell script
+## शेल (कंप्यूटिंग)
 
-A shell script is a computer program designed to be run by a Unix shell, a command-line interpreter.
-The various dialects of shell scripts are considered to be command languages. Typical operations performed by shell scripts include file manipulation, program execution, and printing text. A script which sets up the environment, runs the program, and does any necessary cleanup or logging, is called a wrapper.
-The term is also used more generally to mean the automated mode of running an operating system shell. Different operating systems each use a particular name for these functions.  All Unix-like systems include at least one POSIX shell, typically either bash or the zsh compatibility mode.
-
-
-== Capabilities ==
+शेल (अंग्रेज़ी: shell) कंप्यूटिंग में एक ऐसा सॉफ्टवेयर है जो उपयोगकर्ता या किसी अन्य प्रोग्राम से प्राप्त आदेशों को पढ़ता है, उनका अर्थ निर्धारित करता है और उन्हें निष्पादित कराता है। शेल सामान्यतः उपयोगकर्ता और ऑपरेटिंग सिस्टम की सेवाओं तथा अन्य प्रोग्रामों के बीच एक कमांड-आधारित इंटरफ़ेस प्रदान करता है।
+यूनिक्स-जैसे ऑपरेटिंग सिस्टम में शेल केवल आदेश चलाने का माध्यम नहीं है, बल्कि एक प्रोग्रामिंग भाषा भी हो सकता है। इसमें चर, शर्तीय कथन, लूप, फ़ंक्शन, पाइप, पुनर्निर्देशन, कमांड प्रतिस्थापन और अन्य भाषा-सुविधाएँ उपलब्ध हो सकती हैं। इस कारण शेल का उपयोग इंटरैक्टिव कार्यों के साथ-साथ स्क्रिप्ट और स्वचालन के लिए भी किया जाता है।
 
 
-=== Comments ===
-Comments are ignored by the shell. They typically begin with the hash symbol (#), and continue until the end of the line.
+== नाम और मूल अवधारणा ==
+"शेल" शब्द इस विचार से संबंधित है कि यह ऑपरेटिंग सिस्टम के अपेक्षाकृत निम्न-स्तरीय तंत्रों के ऊपर उपयोगकर्ता के लिए एक बाहरी कमांड इंटरफ़ेस प्रदान करता है। यूनिक्स में शेल ने उपयोगकर्ताओं को ऑपरेटिंग सिस्टम की सेवाओं और उपलब्ध उपयोगिताओं के साथ पाठ-आधारित तरीके से काम करने की सुविधा दी।
+शेल को अक्सर कमांड-लाइन इंटरफ़ेस (CLI) का हिस्सा माना जाता है, लेकिन दोनों शब्द समानार्थी नहीं हैं। CLI उपयोगकर्ता-संवाद की एक व्यापक अवधारणा है, जबकि शेल विशेष रूप से आदेशों को पढ़ने, उनका विश्लेषण करने और उन्हें निष्पादित करने वाली कमांड भाषा तथा उसके इंटरप्रेटर को संदर्भित करता है।
 
 
-=== Configurable choice of scripting language ===
-The shebang, or hash-bang, is a special kind of comment which the system uses to determine what interpreter to use to execute the file. The shebang must be the first line of the file, and start with "#!". In Unix-like operating systems, the characters following the "#!" prefix are interpreted as a path to an executable program that will interpret the script.
+== इतिहास ==
+यूनिक्स के प्रारंभिक विकास के साथ शेल का इतिहास जुड़ा हुआ है। 1969 में केन थॉम्पसन और डेनिस रिची ने Bell Labs में UNIX विकसित करना शुरू किया। प्रारंभिक UNIX स्रोत कोड में Thompson Shell नामक कमांड इंटरप्रेटर भी शामिल था। Computer History Museum द्वारा संरक्षित प्रारंभिक UNIX स्रोत में `sh` के लिए Thompson Shell का स्रोत उपलब्ध है।
+बाद में स्टीफन बॉर्न ने Bourne shell विकसित किया। 1978 में प्रकाशित Bourne के लेख An Introduction to the UNIX Shell में शेल को UNIX ऑपरेटिंग सिस्टम के लिए command programming language के रूप में वर्णित किया गया और इसमें नियंत्रण संरचनाएँ, चर, पुनर्निर्देशन, पाइप तथा स्क्रिप्ट जैसी सुविधाओं का वर्णन किया गया।
+Bourne shell के बाद अनेक अन्य शेल विकसित हुए। इनमें C shell (csh), KornShell (ksh), TENEX C shell (tcsh), Z shell (zsh) और Bourne Again Shell (Bash) प्रमुख हैं। इन शेलों ने मूल शेल की अवधारणाओं को अलग-अलग सिंटैक्स, इंटरैक्टिव सुविधाओं और प्रोग्रामिंग क्षमताओं के साथ आगे विकसित किया।
 
 
-=== Shortcuts ===
-A shell script can provide a convenient variation of a system command where special environment settings, command options, or post-processing apply automatically, but in a way that allows the new script to still act as a fully normal Unix command.
-One example would be to create a version of ls, the command to list files, giving it a shorter command name of l, which would be normally saved in a user's bin directory as /home/username/bin/l, and a default set of command options pre-supplied.
+== कार्यप्रणाली ==
 
-Here, the first line uses a shebang to indicate which interpreter should execute the rest of the script, and the second line makes a listing with options for file format indicators, columns, all files (none omitted), and a size in blocks. The LC_COLLATE=C sets the default collation order to not fold upper and lower case together, not intermix dotfiles with normal filenames as a side effect of ignoring punctuation in the names (dotfiles are usually only shown if an option like -a is used), and the "$@" causes any parameters given to l to pass through as parameters to ls, so that all of the normal options and other syntax known to ls can still be used.
-The user could then simply use l for the most commonly used short listing.
-Beyond simply providing a set of default for a command, scripts provide for running multiple commands automatically upon script invocation. This one, ll, merely clears the terminal of all other text before running a listing command.
+शेल सामान्यतः आदेशों को एक निश्चित क्रम में संसाधित करता है। POSIX Shell Command Language के अनुसार शेल इनपुट को पढ़ता है, उसे टोकन में विभाजित करता है और फिर उन टोकनों को सरल या संयुक्त आदेशों के रूप में पार्स करता है।
+Bash जैसे शेल में सामान्य प्रक्रिया को मोटे तौर पर इस प्रकार समझा जा सकता है:
 
-As in the prior example, this ls -al invocation lists the files and directories that are in the directory from which the script is being run, or any directories given after ll on the command line, which are automatically substituted in for the "$@". The -la command options here cause "all" directory contents to be shown in "long" format.
+शेल उपयोगकर्ता के टर्मिनल, किसी फ़ाइल या अन्य इनपुट स्रोत से आदेश पढ़ता है।
+इनपुट को शब्दों और ऑपरेटरों में विभाजित किया जाता है।
+शेल आदेश की संरचना का विश्लेषण करता है।
+आवश्यक शेल विस्तार किए जाते हैं।
+इनपुट और आउटपुट के लिए आवश्यक पुनर्निर्देशन तैयार किया जाता है।
+शेल आदेश को निष्पादित करता है और उसका परिणाम या निकास स्थिति प्राप्त करता है।
+उदाहरण के लिए:
 
-
-=== Batch jobs ===
-Shell scripts allow several commands that would be entered manually at a command-line interface to be executed automatically, and without having to wait for a user to trigger each stage of the sequence. For example, in a directory with three C source code files, rather than manually running the four commands required to build the final program from them, one could instead create a script for POSIX-compliant shells, here named build and kept in the directory with them, which would compile them automatically:
-
-The script would allow a user to save the file being edited, pause the editor, and then just run ./build to create the updated program, test it, and then return to the editor. Since the 1980s or so, however, scripts of this type have been replaced with utilities like make which are specialized for building programs.
-
-
-=== Generalization ===
-Simple batch jobs are not unusual for isolated tasks, but using shell loops, tests, and variables provides much more flexibility to users. A POSIX sh script to convert JPEG images to PNG images, where the image names are provided on the command-line—possibly via wildcards—instead of each being listed within the script, can be created with this file, typically saved in a file like /home/username/bin/jpg2png
-
-The jpg2png command can then be run on an entire directory full of JPEG images with just /home/username/bin/jpg2png *.jpg
+इस आदेश में `ls` एक प्रोग्राम या कमांड है, जबकि `-l` और `/home` उसके तर्क हैं। शेल इन तत्वों की व्याख्या करके संबंधित प्रोग्राम को चलाता है।
 
 
-=== Programming ===
-Many modern shells also supply various features usually found only in more sophisticated general-purpose programming languages, such as control-flow constructs, variables, comments, arrays, subroutines and so on. With these sorts of features available, it is possible to write reasonably sophisticated applications as shell scripts. However, they are still limited by the fact that most shell languages have little or no support for data typing systems, classes, threading, complex math, and other common full language features, and are also generally much slower than compiled code or interpreted languages written with speed as a performance goal.
-The standard Unix tools sed and awk provide extra capabilities for shell programming; Perl can also be embedded in shell scripts as can other scripting languages like Tcl. Perl and Tcl come with graphics toolkits as well.
+== इंटरैक्टिव और गैर-इंटरैक्टिव शेल ==
+शेल दो प्रमुख तरीकों से चल सकते हैं।
 
 
-== Typical shell languages ==
+=== इंटरैक्टिव उपयोग ===
+इंटरैक्टिव शेल में उपयोगकर्ता सीधे कमांड प्रॉम्प्ट पर आदेश लिखता है और शेल उसका परिणाम प्रस्तुत करता है। यह प्रणाली प्रशासन, सॉफ़्टवेयर विकास, फ़ाइल प्रबंधन और समस्या-निवारण जैसे कार्यों में व्यापक रूप से उपयोगी है।
+उदाहरण:
 
 
-=== Bourne family ===
-The POSIX standard shell language "sh" is based on the original Bourne shell (sh). It is no longer in common use, but the following programs implement a language of this family and remain common:
+=== गैर-इंटरैक्टिव उपयोग ===
+गैर-इंटरैक्टिव शेल में आदेश किसी फ़ाइल, स्ट्रिंग या अन्य प्रोग्राम से प्राप्त किए जा सकते हैं। यही तरीका शेल स्क्रिप्ट और स्वचालन में महत्वपूर्ण है।
+उदाहरण:
 
-Almquist shell (ash), Kenneth Almquist's re-implementation of Bourne.
-BusyBox, a collection of small programs commonly found on embedded systems, includes a version of ash, which tends to serve as the only sh on such systems.
-Debian Almquist shell (dash), Debian's fork of NetBSD ash, intended as a (much) faster replacement of bash in package-installation scripts. Includes some convenience features such as local.
-GNU Bash (bash), the POSIX-compatible shell of the GNU project. Includes numerous feature additions, including many from ksh. The default shell on most Linux distributions.
-Z shell (zsh), a liberally-licensed shell with many additions. Is not very Bourne-compatible in the default configuration, but includes an emulate command for compatibility with many other shells.
-Formerly-popular shells include:
-
-The original Bourne shell (sh), which had many variants under many different licenses and featuring differing additions.
-Old shell (osh), a "port of the standard command interpreter from Sixth Edition UNIX"
-KornShell (ksh), David Korn's Bourne-derived shell, a major influence on later shells.
-pdksh, a Public Domain clone of ksh.
-Bourne shell features some influence from ALGOL, specifically in the choice of flow control: if ~ then ~ elif ~ then ~ else ~ fi, case ~ in ~ esac. 
+शेल ऐसी फ़ाइल को क्रमशः पढ़कर उसमें दिए आदेशों को निष्पादित कर सकता है।
 
 
-=== Other Unix shells ===
-No longer popular but historically noteworthy:
+== शेल भाषा ==
+शेल की एक महत्वपूर्ण विशेषता यह है कि वह केवल बाहरी प्रोग्रामों को चलाने वाला माध्यम नहीं है। आधुनिक यूनिक्स शेलों में एक कमांड भाषा होती है, जिसमें प्रोग्रामिंग-संबंधी संरचनाएँ उपलब्ध होती हैं। Bash में चर, नियंत्रण संरचनाएँ, फ़ंक्शन, उद्धरण, विस्तार और पुनर्निर्देशन जैसी सुविधाएँ शामिल हैं।
+उदाहरण:
 
-Tenex C Shell (tcsh) and its predecessor the C shell (csh)
-Tcl shell (tclsh)
-The C and Tcl shells have flow-control syntax quite similar to that of similarly-named programming languages.
-(The latter is actually based on the Tcl interpreter and provides the full Tcl language.)
-Newer non-Bourne-like shells in common use on Unix-like and UNIX systems include:
-
-Nushell (nu)
-xonsh shell (xonsh), pronounced "conch", a Python-based shell. The language is a superset of Python 3.
-Fish shell (fish). Although not POSIX-compatible or Bash-compatible, it draws inspirations from bashisms.
-PowerShell (pwsh)
-(Nushell, xonch, and PowerShell are cross-platform beyond Unix-likes and UNIX: they also work natively on Windows.)
+यहाँ `name` एक शेल चर है और `if` शर्तीय संरचना का उपयोग करता है।
 
 
-=== Other command-line shells ===
-Many programming languages feature REPLs that may be used as shells. Examples include those for Python, Ruby, C, Java, Perl, Pascal, Rexx etc. The various shells plus tools like awk, sed, grep, and BASIC, Lisp, C and so forth contributed to the Perl programming language.
-The standard shell of Microsoft Windows is cmd.exe, which has rudimentary scripting capabilities. It is partly compatible with its even simpler predecessor COMMAND.COM.
-So called remote shells such as 
+== कमांड और बिल्ट-इन कमांड ==
+शेल द्वारा चलाए जाने वाले आदेश दो व्यापक प्रकारों में देखे जा सकते हैं—बाहरी प्रोग्राम और शेल के अंतर्निहित या बिल्ट-इन आदेश।
+बिल्ट-इन आदेश शेल के भीतर ही लागू होते हैं। उदाहरण के लिए Bash में `cd`, `break`, `continue` और `exec` जैसे आदेश शेल की अपनी स्थिति या निष्पादन-प्रक्रिया को सीधे प्रभावित करते हैं।
+उदाहरण:
 
-a Remote Shell (rsh)
-a Secure Shell (ssh)
-are really just tools to run a more complex shell on a remote system and have no 'shell' like characteristics themselves.
+`cd` वर्तमान कार्य निर्देशिका को बदलता है। इसे सामान्य बाहरी प्रोग्राम की तरह चलाने पर वह मूल शेल की कार्य निर्देशिका नहीं बदल सकता; इसलिए इसे शेल के भीतर लागू किया जाता है।
 
 
-== Other scripting languages ==
+== शेल विस्तार ==
+शेल में आदेश निष्पादन से पहले विभिन्न प्रकार के विस्तार किए जा सकते हैं। Bash में इनमें पैरामीटर विस्तार, कमांड प्रतिस्थापन, अंकगणितीय विस्तार और pathname expansion जैसे तंत्र शामिल हैं।
+उदाहरण:
 
-Many powerful scripting languages, such as Rexx, Python, Perl, and Tcl, have been introduced to address tasks that are too large, complex, or repetitive to be comfortably handled by traditional shell scripts, while avoiding the overhead associated with compiled languages like C or Java.
-Although the distinction between scripting languages and general-purpose high-level programming languages is often debated, scripting languages are typically characterized by their interpreted nature, simplified syntax, and primary use in automating task
+यहाँ `$name` का स्थान शेल चर के वर्तमान मान से बदल दिया जाता है।
+कमांड प्रतिस्थापन में किसी अन्य कमांड के आउटपुट को दूसरे कमांड के तर्क के रूप में उपयोग किया जा सकता है:
 
-Source: https://en.wikipedia.org/wiki/Shell_script
+
+== उद्धरण और विशेष वर्ण ==
+शेल में कुछ वर्णों का विशेष अर्थ होता है। उदाहरण के लिए रिक्त स्थान, `*`, `$`, `;`, `|`, `>`, `<` और अन्य वर्ण शेल के सिंटैक्स का हिस्सा हो सकते हैं। इसलिए ऐसे वर्णों को आवश्यकता के अनुसार उद्धरण या escape किया जाता है।
+उदाहरण:
+
+यहाँ उद्धरण दोनों शब्दों को एक ही तर्क के रूप में रखने में सहायता करता है।
+
+
+== पाइप ==
+पाइप (`|`) शेल की सबसे महत्वपूर्ण विशेषताओं में से एक है। इसके द्वारा एक कमांड का मानक आउटपुट दूसरे कमांड के मानक इनपुट से जोड़ा जा सकता है।
+उदाहरण:
+
+इस उदाहरण में `ls` का आउटपुट `grep` को दिया जाता है और `grep` संबंधित पंक्तियों को चुनता है।
+पाइप के कारण छोटे-छोटे उपयोगिता प्रोग्रामों को जोड़कर अधिक जटिल कार्यप्रवाह बनाया जा सकता है।
+
+
+== इनपुट और आउटपुट पुनर्निर्देशन ==
+शेल मानक इनपुट, मानक आउटपुट और मानक त्रुटि को फ़ाइलों या अन्य धाराओं की ओर पुनर्निर्देशित कर सकता है।
+उदाहरण:
+
+यहाँ `ls` का आउटपुट टर्मिनल पर दिखाने के बजाय `files.txt` में लिखा जाता है।
+इसी प्रकार:
+
+यह आदेश चुनी गई पंक्तियों को दूसरी फ़ाइल में लिखता है।
+
+
+== पर्यावरण चर ==
+शेल प्रक्रिया के वातावरण में उपलब्ध मानों को पर्यावरण चर के माध्यम से नियंत्रित कर सकता है। उदाहरण के लिए `PATH` उन निर्देशिकाओं की सूची को निर्धारित करने में महत्वपूर्ण भूमिका निभाता है जिनमें शेल बाहरी आदेशों को खोजता है।
+उदाहरण:
+
+`PATH` में उपलब्ध निर्देशिकाओं के आधार पर शेल किसी कमांड के निष्पादन योग्य प्रोग्राम को खोज सकता है।
+पर्यावरण चर सॉफ़्टवेयर कॉन्फ़िगरेशन, अस्थायी सेटिंग और प्रक्रियाओं के वातावरण को नियंत्रित करने के लिए भी उपयोग किए जाते हैं।
+
+
+== शेल स्क्रिप्ट ==
+शेल स्क्रिप्ट एक पाठ फ़ाइल होती है जिसमें शेल द्वारा निष्पादित किए जाने वाले आदेश और शेल भाषा के निर्माण होते हैं। इससे दोहराए जाने वाले कार्यों को स्वचालित किया जा सकता है।
+एक सामान्य Bash स्क्रिप्ट:
+
+पहली पंक्ति को सामान्यतः shebang कहा जाता है। यह ऑपरेटिंग सिस्टम को बताती है कि स्क्रिप्ट को किस इंटरप्रेटर के माध्यम से चलाया जाना है। Bash के दस्तावेज़ में `#!/usr/bin/env bash` जैसे प्रयोग का भी वर्णन किया गया है।
+
+
+== प्रमुख शेल ==
+
+
+=== Thompson shell ===
+Thompson shell प्रारंभिक UNIX का कमांड इंटरप्रेटर था और केन थॉम्पसन के कार्य से जुड़ा है। प्रारंभिक UNIX स्रोत कोड के ऐतिहासिक अभिलेख में `sh` के रूप में इसका स्रोत उपलब्ध है।
+
+
+=== Bourne shell ===
+Bourne shell (`sh`) को स्टीफन बॉर्न ने Bell Laboratories में विकसित किया। इसने शेल को एक अधिक सक्षम कमांड प्रोग्रामिंग भाषा के रूप में विकसित करने में महत्वपूर्ण भूमिका निभाई। इसके नियंत्रण प्रवाह, चर, पुनर्निर्देशन और पाइप जैसी सुविधाएँ आगे के अनेक यूनिक्स शेलों की आधारभूत परंपरा बनीं।
+
+
+=== C shell ===
+C shell (`csh`) एक यूनिक्स शेल है जिसकी कमांड भाषा के सिंटैक्स पर C भाषा का प्रभाव था। इसका उपयोग विशेष रूप से इंटरैक्टिव कमांड-लाइन कार्यों में हुआ और इसके बाद `tcsh` जैसे शेल विकसित हुए।
+
+
+=== KornShell ===
+KornShell (`ksh`) ने Bourne shell के साथ संगतता बनाए रखते हुए कई इंटरैक्टिव और प्रोग्रामिंग सुविधाएँ जोड़ीं। इसकी कई अवधारणाओं का प्रभाव बाद के शेलों पर पड़ा। Bash के विकास में भी Korn shell से प्रभावित सुविधाएँ शामिल हैं।
+
+
+=== Bash ===
+Bash (Bourne Again SHell) GNU परियोजना का प्रमुख शेल है। इसका नाम Bourne shell के संदर्भ में रखा गया है। Bash `sh` के साथ व्यापक संगतता रखता है और Korn shell तथा C shell से प्रभावित अनेक सुविधाएँ प्रदान करता है। यह POSIX Shell and Tools specification के अनुरूप होने का लक्ष्य रखता है।
+
+
+=== Z shell ===
+Z shell (zsh) एक यूनिक्स शेल है जिसमें इंटरैक्टिव उपयोग और स्क्रिप्टिंग के लिए कई उन्नत सुविधाएँ हैं। यह Bash और अन्य Bourne-style shells के साथ कई स्तरों पर समानता रखता है, लेकिन इसका अपना विस्तृत syntax और interactive customization तंत्र भी है।
+
+
+=== PowerShell ===
+PowerShell Microsoft द्वारा विकसित एक कमांड शेल और scripting language है। यह Windows के अलावा Linux और macOS पर भी उपलब्ध है। पारंपरिक यूनिक्स शेलों के विपरीत PowerShell का pipeline मुख्यतः .NET objects के साथ काम करने के लिए बनाया गया है, न कि केवल पाठ के साथ।
+
+
+== POSIX और शेल ==
+POSIX यूनिक्स-जैसे ऑपरेटिंग सिस्टमों के लिए मानकों का एक परिवार है। POSIX में Shell and Utilities से संबंधित मानक शेल भाषा के व्यवहार और सामान्य उपयोगिताओं के लिए एक साझा आधार प्रदान करता है। वर्तमान POSIX मानक में Shell and Utilities को IEEE Std 1003.1 के हिस्से के रूप में बनाए रखा जाता है।
+POSIX का उद्देश्य यह सुनिश्चित करना है कि अलग-अलग प्रणालियों पर लिखी गई मानक 
+
+Source: https://hi.wikipedia.org/wiki/%E0%A4%B6%E0%A5%87%E0%A4%B2_%28%E0%A4%95%E0%A4%82%E0%A4%AA%E0%A5%8D%E0%A4%AF%E0%A5%82%E0%A4%9F%E0%A4%BF%E0%A4%82%E0%A4%97%29

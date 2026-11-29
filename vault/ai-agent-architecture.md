@@ -1,68 +1,58 @@
 # AI agent architecture
 
-## AI agent
+## कृत्रिम चेतना
 
-An AI agent is an artificial intelligence system that can autonomously pursue goals, make decisions and take actions. Agentic AI contrasts with tool-like AI use for narrow, specific tasks such as answering questions - as with chatbots in the non-agentic forms that were common in 2023, or with traditional machine learning algorithms.
-While there is no universally agreed-upon definition of an AI agent, common attributes of AI agents include goal-directed behavior, use of external tools, the ability to interact with and modify an external environment, and the ability to autonomously perform multi-step tasks. Their control flow is frequently driven by large language models (LLMs). Agent systems may also include memory components, planning logic, tool interfaces, and orchestration software for coordinating agent components.
-
-
-== History ==
-
-The theoretical underpinnings for artificial agents emerged in the mid 20th century, with establishment of cybernetics and artificial intelligence. Oliver Selfridge's 1958 "Pandemonium: A Paradigm for Learning" paper was an important early theoretical contribution in establishing agent-oriented architecture. Practical implementations of agents for real world applications began to become widespread in the 1990s, after the introduction of the belief–desire–intention software model (BDI), and agent-oriented programming. Harvard professor Milind Tambe notes that in the 1990s, the definition of an AI agent was not clear. Pure digital agents were deployed in computer infrastructure for purposes such as monitoring, while agents connected to real-world sensors and actuators were increasingly used in industrial control systems. 
-Early artificial agents tended to have simple if then logic, which expanded over time into large decision tree models. By the early 2010s, products like Siri and Alexa were released, and were sometimes called AI agents, though they lacked the general purpose reasoning ability of later agents run by large language models (LLMs). The development of LLMs during the late 2010s and early 2020s introduced new approaches to AI agents. Models such as GPT-3 demonstrated the ability to generate and understand natural language at a much larger scale than many earlier language systems.
-Academics began to study LLM agents from 2018. Deployment of such agents began to accelerate in late 2023 after OpenAI's "function-calling" API was made available, and especially after Anthropic's late 2024 introduction of Model Context Protocol (MCP), a standardised way for LLM agents to gain contextual awareness, and to act on the world by calling various external tools. The term "agentic" only began to be used with any frequency in 2024, popularised in part by researcher Andrew Ng.
+कृत्रिम चेतना  ( एसी ), जिसे मशीन चेतना ( MC ) या सिंथेटिक चेतना (  Gamez 2008 ;  Reggia 2013 ) के रूप में भी जाना जाता है, कृत्रिम बुद्धिमत्ता और संज्ञानात्मक रोबोटिक्स से संबंधित क्षेत्र है।  कृत्रिम चेतना के सिद्धांत का उद्देश्य "परिभाषित करना है कि जिसे संश्लेषित करना होगा वह चेतना एक इंजीनियर कलाकृति में पाया जाना था" ( एलेक्जेंडर 1995)  । 
+तंत्रिका विज्ञान परिकल्पना करता है कि चेतना मस्तिष्क के विभिन्न भागों के अंतर्संबंध द्वारा उत्पन्न होती है , जिसे चेतना के तंत्रिका सहसंबंध या एनसीसी कहा जाता है, हालांकि उस परिप्रेक्ष्य में चुनौतियां हैं।  एसी के समर्थकों का मानना है कि सिस्टम का निर्माण करना संभव है (उदाहरण के लिए, कंप्यूटर सिस्टम) जो इस एनसीसी इंटरपिरेशन का अनुकरण कर सकते हैं।  
+कृत्रिम चेतना की अवधारणाएं भी कृत्रिम बुद्धि के दर्शन में मन, चेतना और मानसिक अवस्थाओं के बारे में प्रश्नों के माध्यम से प्रस्तुत की जाती हैं ।  
 
 
-== Training and testing ==
-Researchers have attempted to build world models and reinforcement learning environments to train or evaluate AI agents. For example, video games such as Minecraft and No Man's Sky as well as replicas of company websites, have also been used for training such agents.
+== दार्शनिक विचार ==
+चूँकि चेतना के कई परिकल्पित प्रकार हैं , कृत्रिम चेतना के कई संभावित कार्यान्वयन हैं।  दार्शनिक साहित्य में, शायद चेतना का सबसे आम वर्गीकरण "पहुंच" और "अभूतपूर्व" प्रकार में है।  एक्सेस चेतना अनुभव के उन पहलुओं की चिंता करती है, जिन्हें पकड़ा जा सकता है, जबकि अभूतपूर्व चेतना को अनुभव के उन पहलुओं की चिंता होती है, जिन्हें प्रतीत नहीं किया जा सकता है, बजाय इसके कि "कच्चा लगता है", "यह क्या है" या क्वालिया (  Block 1997 ) के मामले में गुणात्मक रूप से विशेषता है। । 
 
 
-== Autonomous capabilities ==
-The Financial Times compared AI agents' autonomy to the SAE classification of self-driving cars, likening most applications to level 2 or level 3, with some achieving level 4 in highly specialized circumstances and level 5 being theoretical.
+=== वाद-विवाद बहस ===
+प्रकार-पहचान सिद्धांतकारों और अन्य संशयवादियों का मानना है कि चेतना को केवल विशेष भौतिक प्रणालियों में महसूस किया जा सकता है क्योंकि चेतना में ऐसे गुण हैं जो आवश्यक रूप से भौतिक संविधान (  Block 1978 ;  Bickle 2003 ) पर निर्भर करते हैं।   
+"आर्टिफिशियल कॉन्शियसनेस: यूटोपिया या रियल पॉसिबिलिटी" के अपने लेख में जियोर्जियो बटाज़ो का कहना है कि हमारी वर्तमान तकनीक में स्वायत्तता का अनुकरण करने की क्षमता के बावजूद, "पूरी तरह से स्वचालित मोड में काम करना, वे [कंप्यूटर] रचनात्मकता, भावनाओं या स्वतंत्र इच्छा का प्रदर्शन नहीं कर सकते।  वाशिंग मशीन की तरह एक कंप्यूटर, इसके घटकों द्वारा संचालित अधीन है। "  
+अन्य सिद्धांतकारों (जैसे, के लिए functionalists ), जो, कारण भूमिकाओं के मामले में मानसिक स्थिति को परिभाषित किसी भी प्रणाली है कि कारण भूमिकाओं में से एक ही पैटर्न का दृष्टांत सकता है, शारीरिक संविधान की परवाह किए बिना, एक ही मानसिक स्थिति का दृष्टांत होगा, चेतना (सहित  Putnam 1967 )। 
 
 
-== Reference architecture ==
-
-Ken Huang proposed an AI agent reference architecture that consists of seven interconnected layers, with each layer building on the functionality of the layers beneath it:
-
-Layer 1: Foundation models – trained on large datasets and adaptable to a range of tasks.
-Layer 2: Data operations – manages the data infrastructure required for AI agent operations, including vector databases, data loaders, and RAG.
-Layer 3: Agent frameworks – software that manages the AI agents.
-Layer 4: Deployment and infrastructure – the  technical foundation of the AI agents.
-Layer 5: Evaluation and observability – the safety and performance of AI agents.
-Layer 6: Security and compliance – a protective framework for safe operation and compliance with regulatory boundaries. At this layer, security and compliance features embedded into all the AI agent stack layers are integrated together.
-Layer 7: Agent ecosystem – represents the AI agents' interface with real-world applications and users.
+==== कम्प्यूटेशनल फाउंडेशन का तर्क ====
+एसी की बुद्धिगम्यता के लिए सबसे स्पष्ट तर्कों में से एक डेविड चालर्स से आता है।  उनका प्रस्ताव, उनके लेख  Chalmers 2011 भीतर पाया गया, मोटे तौर पर यह है कि सचेत दिमाग के अधिकार के लिए सही प्रकार की गणना पर्याप्त है।  इस रूपरेखा में, वह अपने दावे का बचाव करता है: कंप्यूटर अभिकलन करते हैं।  अभिकलन अन्य प्रणालियों के अमूर्त कारण संगठन पर कब्जा कर सकते हैं। 
+चेलमर्स के प्रस्ताव का सबसे विवादास्पद हिस्सा यह है कि मानसिक गुण "संगठनात्मक रूप से अपरिवर्तनीय" हैं।  मानसिक गुण दो प्रकार के होते हैं, मनोवैज्ञानिक और घटनात्मक।  मनोवैज्ञानिक गुण, जैसे कि विश्वास और धारणा, वे हैं जो "उनके कारण भूमिका की विशेषता है"।  वह  Armstrong 1968 और  Lewis 1972 के काम का दावा करते हैं कि "[एस] एक ही कारण टोपोलॉजी के साथ [स] िस्टम ... उनके मनोवैज्ञानिक गुणों को साझा करेंगे" 
+औषधीय गुण उनकी कारण भूमिकाओं के संदर्भ में निश्चित रूप से निर्धारित नहीं हैं।  यह सुनिश्चित करने के लिए कि घटनात्मक गुणों को कारण भूमिका के द्वारा अभिप्रेरण के लिए उत्तरदायी है, इसलिए तर्क की आवश्यकता होती है।  चालर्स इस उद्देश्य के लिए अपने नृत्य क्वालिया तर्क प्रदान करता है।  
+चालर्स यह मानकर शुरू होता है कि समान कार्यवाहक संगठनों वाले एजेंटों के अलग-अलग अनुभव हो सकते हैं।  फिर वह हमें अपने कारक संगठन को संरक्षित करते हुए भागों के प्रतिस्थापन (सिलिकॉन द्वारा प्रतिस्थापित तंत्रिका भागों, कहकर) में एक एजेंट को दूसरे में बदलने की कल्पना करता है।  पूर्व परिकल्पना, परिवर्तन के तहत एजेंट का अनुभव बदल जाएगा (जैसा कि भागों को बदल दिया गया था), लेकिन कारण टोपोलॉजी में कोई बदलाव नहीं होगा और इसलिए इसका कोई मतलब नहीं है कि जिससे एजेंट अनुभव में बदलाव को "नोटिस" कर सके। 
+एसी ऑब्जेक्ट्स के आलोचकों ने कहा कि चेलमर्स यह मानने में सवाल उठाते हैं कि सभी मानसिक गुण और बाहरी कनेक्शन अमूर्त कारण संगठन द्वारा पर्याप्त रूप से कब्जा कर लिया गया है। 
 
 
-== Agent harness ==
+=== आचार विचार ===
+यदि यह संदेह था कि एक विशेष मशीन सचेत थी, तो इसके अधिकार एक नैतिक मुद्दा होगा जिसका मूल्यांकन किया जाना चाहिए (जैसे कानून के तहत इसके क्या अधिकार होंगे)।  उदाहरण के लिए, एक सचेत कंप्यूटर जिसका स्वामित्व और उपयोग बड़ी मशीन के निर्माण के उपकरण या केंद्रीय कंप्यूटर के रूप में किया जाता है, एक विशेष अस्पष्टता है।  क्या ऐसे मामले के लिए कानून बनना चाहिए?  चेतना को इस विशेष मामले में कानूनी परिभाषा की आवश्यकता होगी।  क्योंकि कृत्रिम चेतना अभी भी काफी हद तक एक सैद्धांतिक विषय है, इस तरह की नैतिकता पर बहुत हद तक चर्चा या विकास नहीं किया गया है, हालांकि यह अक्सर कल्पना में एक विषय रहा है (नीचे देखें)। 
 
-An agent harness, or agent scaffold, is the software layer surrounding a large language model that enables it to function as an AI agent. It commonly manages prompts, context, tool use, memory, execution state, operational constraints, sandboxes, permissions, and the processing of results. The harness connects the model to internal and external computer hardware, software, data files, databases, web browsers, command-line interfaces, and application programming interfaces, while controlling how the agent accesses and uses these resources to complete multi-step tasks.
-
-
-== Agent orchestration ==
-An agent orchestration is a layer surrounding multiple AI agents. The goal of agent orchestration is to produce a coherent group out of these AI agents, that is, a thing that achieves better results than a minimal "no orchestration" solution: running these agents in parallel without interaction, and synthesizing their outputs. 
-Relatedly, a workflow is a layer surrounding an AI agent, or a group of AI agents, intended to allow better performance on certain tasks that has to progress in stages, or tight integration with specialized tasks.
-Examples include the following:
-
-Prompt chaining: A sequence where the output of one step serves as the input for the next.
-Routing: Directing an input to a specialized downstream task or tool.
-Parallelization: The simultaneous execution of multiple tasks.
-Sequential processing: A fixed, linear progression of tasks through a predefined pipeline.
-Planner-critic: An iterative pattern where one agent generates a proposal and another evaluates it to provide feedback for refinement.
+ 2003 Loebner Prize प्रतियोगिता के नियमों ने स्पष्ट रूप से रोबोट अधिकारों के प्रश्न को संबोधित किया:  61।  यदि किसी दिए गए वर्ष में, सार्वजनिक रूप से उपलब्ध खुला स्रोत एंट्री सरे विश्वविद्यालय या कैम्ब्रिज सेंटर द्वारा रजत पदक या स्वर्ण पदक जीता जाता है, तो शरीर को पदक और नकद पुरस्कार से सम्मानित किया जाएगा वह एंट्री।  यदि ऐसे किसी निकाय की पहचान नहीं की जा सकती है, या दो या अधिक दावेदारों के बीच असहमति है, तो मेडल और कैश अवार्ड को तब तक ट्रस्ट में रखा जाएगा, जब तक कि एंट्री कानूनी रूप से या तो संयुक्त राज्य अमेरिका में हो या प्रतियोगिता का स्थान, नकद पुरस्कार और स्वर्ण पदक अपने आप में ।   हां बिलकुल
 
 
-== Multimodal AI agents ==
-In addition to large language models (LLMs), vision-language models (VLMs) and multimodal foundation models can be used as the basis for agents. Allen Institute for AI released an open-source vision-language model in 2024. Nvidia released a framework for developers to use VLMs, LLMs and retrieval-augmented generation for building AI agents that can analyze images and videos, including video search and video summarization. Microsoft released a multimodal agent model – trained on images, video, software user interface interactions, and robotics data – that the company claimed can manipulate software and robots.
+== अनुसंधान और कार्यान्वयन प्रस्ताव ==
 
 
-== Applications ==
-The Information divided AI agents into seven archetypes: business-task agents, for acting within enterprise software; conversational agents, which act as chatbots for customer support; research agents, for querying and analyzing information (such as OpenAI Deep Research); analytics agents, for analyzing data to create reports; software developer or coding agents (such as Cursor); domain-specific agents, which include specific subject matter knowledge; and web browser agents (such as OpenAI Operator).
-By mid-2025, AI agents were being used in video game development, gambling (including sports betting), cryptocurrency wallets (including cryptocurrency trading and meme coins) and social media. In August 2025, New York Magazine described software development as the most definitive use of AI agents. The Information noted AI coding agents and customer support as the primary uses of AI by businesses by October 2025, although a decline in the expectations of AI capabilities was also noted.
-In November 2025, The Wall Street Journal reported that few companies that deployed AI agents have received a return on investment.
+=== चेतना के पहलू ===
+आमतौर पर मशीन के लिए कृत्रिम रूप से सचेत रहने के लिए चेतना के विभिन्न पहलुओं को आवश्यक माना जाता है।  विभिन्न प्रकार के कार्य जिनमें चेतना एक भूमिका निभाती है, बर्नार्ड बार्स (  Baars 1988 ) और अन्य लोगों द्वारा सुझाए गए थे।  बर्नार्ड बार्स द्वारा सुझाई गई चेतना के कार्य परिभाषा और संदर्भ सेटिंग, अनुकूलन और शिक्षण, संपादन, फ़्लैगिंग और डीबगिंग, भर्ती और नियंत्रण, प्राथमिकता और पहुँच-नियंत्रण, निर्णय-निर्माण या कार्यकारी कार्य, सादृश्य-निर्माण कार्य, मेटासेगनेटिव और सेल्फ हैं मॉनिटरिंग फंक्शन, और ऑटोप्रोग्रामिंग और सेल्फ-मेंटेनेंस फंक्शन।  इगोर अलेक्जेंडर ने कृत्रिम चेतना के लिए 12 सिद्धांत सुझाए (  Aleksander 1995 ) और ये हैं: द ब्रेन एक स्टेट मशीन, इनर न्यूरॉन पार्टिशनिंग, कॉन्शियस और अनकांशस स्टेट्स, परसेप्चुअल लर्निंग एंड मेमोरी, प्रेडिक्शन, द अवेयरनेस ऑफ सेल्फ, रिप्रेजेंटेशन ऑफ सेल्फ, लर्निंग यूटेरेंस , लर्निंग लैंग्वेज, विल, इंस्टिंक्ट और इमोशन।  एसी का उद्देश्य यह परिभाषित करना है कि क्या और कैसे और कैसे चेतना के अन्य पहलुओं को डिजिटल कंप्यूटर जैसे इंजीनियर विरूपण साक्ष्य में संश्लेषित किया जा सकता है।  यह सूची व्यापक नहीं है; कई अन्य शामिल नहीं हैं। 
 
 
-=== Government ===
-Several government bodies in the United States and United Kingdom have deployed or announced the deployment of agents at the local and national level. The city of Kyle, Texas deployed an AI agent from Salesforce in March 2025 for 311 customer service. In November 2025, the Internal Revenue Service stated that it would deploy Salesforce AI agents for the Office of Chief Counsel, Taxpayer Advocate Services, and the Office of Appeals. That same month, Staffordshire Police announced that they would trial Agentforce agents for handling non-emergency 101 calls in the United Kingdom starting in 2026. In December 2025, the Department of Neighborhoods in Detroit, Michigan, partnered with a local business to deploy a customer service AI agent in two city districts.
-In February 2025, Thomas Shedd, the director of the Technology Transformation Services, proposed using AI coding agents across the United States federal government. In April 2025, a recruiter for the Department of Government Efficiency proposed using AI agents to automate the work of about 70,000 United States federal government employees as part of a startup with funding from OpenAI and a partnership agreement with Palantir. Thi
+==== जागरूकता ====
+जागरूकता एक आवश्यक पहलू हो सकता है, लेकिन जागरूकता  की सटीक परिभाषा के साथ कई समस्याएं हैं।  बंदरों पर न्यूरोस्कैनिंग के प्रयोगों के परिणाम बताते हैं कि एक प्रक्रिया, न केवल एक राज्य या वस्तु, न्यूरॉन्स को सक्रिय करती है।  जागरूकता में इंद्रियों या कल्पना के माध्यम से प्राप्त जानकारी के आधार पर प्रत्येक प्रक्रिया के वैकल्पिक मॉडल बनाना और परीक्षण करना शामिल है, और पूर्वानुमान बनाने के लिए भी उपयोगी है।  इस तरह के मॉडलिंग में काफी लचीलेपन की जरूरत होती है।  इस तरह के मॉडल को बनाने में भौतिक दुनिया का मॉडलिंग, अपने स्वयं के आंतरिक राज्यों और प्रक्रियाओं का मॉडलिंग, और अन्य जागरूक संस्थाओं का मॉडलिंग शामिल है। 
+जागरूकता के कम से कम तीन प्रकार हैं:  एजेंसी जागरूकता, लक्ष्य जागरूकता और सेंसरिमोटर जागरूकता, जो जागरूक भी हो सकती है या नहीं भी।  उदाहरण के लिए, एजेंसी जागरूकता में आप इस बात से अवगत हो सकते हैं कि आपने कल एक निश्चित कार्रवाई की थी, लेकिन अब इसके प्रति सचेत नहीं हैं।  लक्ष्य जागरूकता में आप जागरूक हो सकते हैं कि आपको किसी खोई हुई वस्तु की खोज करनी चाहिए, लेकिन अब इसके प्रति सचेत नहीं हैं।  सेंसिमोटर जागरूकता में, आप इस बात से अवगत हो सकते हैं कि आपका हाथ किसी वस्तु पर टिका हुआ है, लेकिन अब इसके प्रति सचेत नहीं हैं। 
+क्योंकि जागरूकता की वस्तुएं अक्सर जागरूक होती हैं, जागरूकता और चेतना के बीच का अंतर अक्सर धुंधला होता है या उन्हें समानार्थक शब्द के रूप में उपयोग किया जाता है।  
 
-Source: https://en.wikipedia.org/wiki/AI_agent
+
+==== स्मृति ====
+सीखने, पूर्वाभ्यास और पुनर्प्राप्ति में मेमोरी सिस्टम के साथ अंतःक्रियात्मक घटनाएँ बातचीत करती हैं।   आईडीए मॉडल  अवधारणात्मक स्मृति,  क्षणिक प्रासंगिक स्मृति और प्रक्रियात्मक स्मृति के अद्यतन में चेतना की भूमिका को स्पष्ट करता है।  क्षणिक एपिसोडिक और घोषणात्मक यादों ने आईडीए में अभ्यावेदन वितरित किए हैं, इस बात का सबूत है कि तंत्रिका तंत्र में भी यही स्थिति है।   आईडीए में, इन दो यादों को कम्प्यूटेशनल रूप से कंवरवा के विरल वितरित मेमोरी आर्किटेक्चर के संशोधित संस्करण का उपयोग करके कार्यान्वित किया जाता है ।  
+
+
+==== सीखना ====
+एसी के लिए सीखना भी आवश्यक माना जाता है।  बर्नार्ड बार्स द्वारा, उपन्यास और महत्वपूर्ण घटनाओं का प्रतिनिधित्व और अनुकूलन करने के लिए सचेत अनुभव की आवश्यकता है (  Baars 1988 )।  एक्सल क्लेरेमन्स और लुइस जिमनेज़ द्वारा, सीखने को "दार्शनिक रूप से सेट" के रूप में परिभाषित किया गया है  [sic]    उन्नत अनुकूलन प्रक्रियाएं जो गंभीर रूप से व्यक्तिपरक अनुभव के लिए एक विकसित संवेदनशीलता पर निर्भर करती हैं ताकि एजेंटों को जटिल, अप्रत्याशित वातावरण में अपने कार्यों पर लचीला नियंत्रण हासिल करने में सक्षम बनाया जा सके "(  Cleeremans 2001 )। 
+
+
+==== प्रत्याशा ====
+इगोर अलेक्जेंडर द्वारा एसी के लिए पूर्वानुमानित घटनाओं की भविष्यवाणी (या पूर्वानुमान ) करने की क्षमता को महत्वपूर्ण माना जाता है।   डैनियल डेनेट द्वारा चेतना में प्रस्तावित उद्भववादी एकाधिक ड्राफ्ट सिद्
+
+Source: https://hi.wikipedia.org/wiki/%E0%A4%95%E0%A5%83%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AE_%E0%A4%9A%E0%A5%87%E0%A4%A4%E0%A4%A8%E0%A4%BE
