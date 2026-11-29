@@ -78,6 +78,8 @@ DEFAULT_CONFIG = {
     "code_repo": "bhupendarsingh785/Jarvis-3",     # public - sirf code
     "private_repo": "bhupendarsingh785/jarvis",    # private - dimaag + data
     "backup_vault": True,        # private repo me data jaata hai
+    "auto_learn": True,          # khud seekhti rahe (bhaav, topic, file)
+    "auto_learn_min": 15,
     "auto_brain": True,          # khud decide kare kaunsa dimaag
     "race": True,                # saare providers ek saath (jo pehle aaye)
     "race_timeout": 6,
@@ -857,6 +859,33 @@ RELATION_STYLE = {"boss": {"address": "Boss", "warmth": 1.0}, "dost": {"address"
 
 
 EMO_LEX_PATH = os.path.join(JARVIS_DIR, "emotion_lexicon.json")
+EMO_DEEP = {
+    "happy": ("anand", "prasann", "khushiyan", "muskura", "hasi", "maza", "sukoon", "bekarari",
+              "\u0906\u0928\u0902\u0926", "\u092a\u094d\u0930\u0938\u0928\u094d\u0928", "\u0938\u0941\u0916",
+              "\u092e\u0941\u0938\u094d\u0915\u0941\u0930\u093e\u0939\u091f"),
+    "sad": ("nirash", "mayus", "tanha", "akelapan", "bichhad", "yaad aana", "dil bhaari",
+            "\u0928\u093f\u0930\u093e\u0936", "\u092e\u093e\u092f\u0942\u0938", "\u0924\u0928\u094d\u0939\u093e",
+            "\u0905\u0915\u0947\u0932\u093e"),
+    "angry": ("naraz", "krodhit", "chidchida", "jala", "bhadak", "gussa aa", "sir garam",
+              "\u0928\u093e\u0930\u093e\u091c\u093c", "\u0915\u094d\u0930\u094b\u0927"),
+    "fear": ("bhay", "saham", "dahasat", "ashanka", "ghabrata", "dil dhak",
+             "\u092d\u092f", "\u0938\u0939\u092e", "\u0918\u092c\u0930\u093e\u0939\u091f"),
+    "love": ("sneh", "prem", "apnapan", "lagav", "ishq", "dildaar", "khayal rakhna",
+             "\u0938\u094d\u0928\u0947\u0939", "\u092a\u094d\u0930\u0947\u092e", "\u0905\u092a\u0928\u093e\u092a\u0928"),
+    "surprise": ("chakit", "vismit", "achanak", "chauka", "kya hua",
+                 "\u0935\u093f\u0938\u094d\u092e\u093f\u0924", "\u091a\u0915\u093f\u0924"),
+    "tired": ("shrant", "klant", "nihshakt", "sust", "aankh bhaari", "bistar",
+              "\u0936\u094d\u0930\u093e\u0902\u0924", "\u0925\u0915\u093e\u0935\u091f"),
+    "excited": ("utsah", "umang", "joshila", "phurti", "chust", "shuru",
+                "\u0909\u0924\u094d\u0938\u093e\u0939", "\u0909\u092e\u0902\u0917"),
+    "sharm": ("sharmana", "lajja", "hichkich", "jhijhak", "\u0936\u0930\u092e", "\u0932\u091c\u094d\u091c\u093e"),
+    "ghin": ("ghrina", "nafrat", "ganda laga", "\u0918\u0943\u0923\u093e", "\u0928\u092b\u093c\u0930\u0924"),
+}
+
+EMO_INTENSITY = {"bahut": 1.6, "bohot": 1.6, "bhot": 1.5, "zyada": 1.4, "thoda": 0.7,
+                 "halka": 0.6, "bilkul": 1.5, "ekdum": 1.7, "bahot": 1.6,
+                 "\u092c\u0939\u0941\u0924": 1.6, "\u0925\u094b\u0921\u093c\u093e": 0.7}
+
 EMO_SEED = {
     "happy": ("khush", "khushi", "mazaa", "achha", "badhiya", "shandar", "zabardast", "wah", "haha",
               "\u0916\u0941\u0936", "\u092e\u091c\u093c\u093e", "\u0905\u091a\u094d\u0938\u093e"),
@@ -879,6 +908,9 @@ def emo_lex_load():
     words = d.get("words") or {}
     if not words:
         for emo, ws in EMO_SEED.items():
+            for w in ws:
+                words.setdefault(w, {})[emo] = 1.0
+        for emo, ws in EMO_DEEP.items():
             for w in ws:
                 words.setdefault(w, {})[emo] = 1.0
     return {"words": words, "learned": int(d.get("learned", 0)), "updated": d.get("updated", "")}
@@ -904,6 +936,12 @@ def emo_detect(text):
                 break
     if not score:
         return "", 0.0, []
+    mult = 1.0
+    for word, m in EMO_INTENSITY.items():
+        if word in t:
+            mult = max(mult, m)
+    for emo in score:
+        score[emo] *= mult
     best = max(score.items(), key=lambda x: x[1])
     return best[0], best[1], hits[:6]
 
@@ -4123,6 +4161,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --restore-all    repo se wapas laao
   python jarvis.py --decide "sawaal"  kis dimaag se jawab dega (aur kyun)
   python jarvis.py --probe          har provider ko test karo (kya fail hai)
+  python jarvis.py --auto-learn     ek round khud seekho (bhaav/topic/file)
   python jarvis.py --emotions       bhaav shabdkosh (kya seekha)
   python jarvis.py --feel-learn     web se bhaav ke shabd seekho
   python jarvis.py --feel-teach happy "text"   khud sikhao
@@ -4749,6 +4788,62 @@ def cloud_ready(cfg):
         if load_provider_key(pv):
             return True
     return False
+
+
+AUTO_LEARN_STATE = {"round": 0, "last": 0.0, "emotion": 0, "topics": 0, "files": 0}
+
+
+def auto_learn_once(cfg, key, verbose=True):
+    """Ek round: kabhi bhaav, kabhi topic, kabhi file - khud chalti rehti hai."""
+    if not cloud_ready(cfg):
+        return "skip (cloud nahi)"
+    r = AUTO_LEARN_STATE["round"] % 3
+    AUTO_LEARN_STATE["round"] += 1
+    try:
+        if r == 0:
+            got, added = emo_learn_web(cfg, key, limit=1)
+            AUTO_LEARN_STATE["emotion"] += added
+            journal_add("auto-seekha", "bhaav: %d naye shabd (%d source)" % (added, got))
+            return "bhaav: %d naye shabd" % added
+        if r == 1:
+            data = topics_load()
+            pending = [t for t in data["topics"] if t not in data["done"]]
+            if not pending:
+                for pk in ("voice", "youtube", "agent"):
+                    pack_add(pk)
+                pending = [t for t in topics_load()["topics"] if t not in data["done"]]
+            if not pending:
+                return "topic khaali"
+            ok_c, msg = collect_topic(pending[0], cfg, key, n=2)
+            if ok_c:
+                d2 = topics_load()
+                d2["done"].append(pending[0])
+                topics_save(d2)
+                AUTO_LEARN_STATE["topics"] += 1
+                journal_add("auto-seekha", "topic: %s" % pending[0][:60])
+                return "topic: %s" % pending[0][:40]
+            return "topic fail"
+        ok_l, msg = learn_from_vault(cfg, key, limit=2)
+        if ok_l:
+            AUTO_LEARN_STATE["files"] += 2
+            journal_add("auto-seekha", msg[:80])
+        return msg[:60]
+    except Exception as exc:
+        log("auto learn: %s" % exc)
+        return "error %s" % str(exc)[:40]
+
+
+def auto_learn_loop(cfg, key, every_min=15):
+    """Background me hamesha seekhti rahe - bina user ke kahe."""
+    print("  auto-learn chalu (har %d min: bhaav / topic / file)" % every_min)
+    while True:
+        try:
+            msg = auto_learn_once(cfg, key)
+            log("auto-learn: %s" % msg)
+            state_event("learned", 0.4, msg[:60])
+        except Exception as exc:
+            log("auto-learn loop: %s" % exc)
+        time.sleep(max(180, every_min * 60))
 
 
 def auto_collect_loop(cfg, key, every_min=10):
@@ -5596,6 +5691,9 @@ def serve(cfg, port=8080):
         threading.Thread(target=_adb_bg, daemon=True).start()
     if cfg.get("auto_collect", True):
         threading.Thread(target=auto_collect_loop, args=(cfg, key, 10), daemon=True).start()
+    if cfg.get("auto_learn", True):
+        threading.Thread(target=auto_learn_loop, args=(cfg, key, int(cfg.get("auto_learn_min", 15))),
+                         daemon=True).start()
     print("=" * 52)
     print("  JARVIS browser panel chalu hai")
     print("  Chrome me kholo:  http://127.0.0.1:%d" % port)
@@ -5880,6 +5978,12 @@ def main(argv):
                 print("    %-11s ok=%d fail=%d last=%.1fs" % (pv, stv["ok"], stv["fail"], stv["last"]))
         print("\n  model groq    : %s" % cfg.get("groq_model"))
         print("  chain         : %s" % cfg.get("providers"))
+        return 0
+    if argv[0] == "--auto-learn":
+        cfg = load_config()
+        msg = auto_learn_once(cfg, load_key())
+        print("auto-learn: %s" % msg)
+        print("stats: %s" % AUTO_LEARN_STATE)
         return 0
     if argv[0] == "--emotions":
         emo_show()
