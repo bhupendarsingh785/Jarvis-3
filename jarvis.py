@@ -1,3 +1,52 @@
+def _clean_text_ratio(t):
+    """Text kitna saaf hai (letters vs junk). 0..1"""
+    t = t or ""
+    if not t:
+        return 0.0
+    good = sum(1 for ch in t if ch.isalpha() or ch in " .,?!।")
+    return good / float(len(t))
+
+
+def quick_answer(text, cfg, max_chars=420):
+    """Local data se TURANT jawab - sirf saaf aur sach me match karne wale hisse se."""
+    t = (text or "").strip()
+    if len(t) < 6:
+        return "", ""
+    try:
+        chunks, _n, _c = build_index(cfg)
+    except Exception:
+        return "", ""
+    q = _tokens(t)
+    if len(q) < 2:
+        return "", ""
+    best, best_score = None, 0.0
+    for ch in chunks:
+        txt = ch.get("text", "")
+        if len(txt) < 80 or _clean_text_ratio(txt) < 0.72:
+            continue
+        toks = _tokens(txt)
+        if not toks:
+            continue
+        common = q & toks
+        if len(common) < 3:
+            continue
+        score = len(common) / float(len(q))
+        if len(q & _tokens(ch.get("file", ""))):
+            score += 0.15
+        # pehle 200 akshar me query ka koi shabd ho
+        head = _tokens(txt[:220])
+        if not (q & head):
+            score -= 0.2
+        if score > best_score:
+            best_score, best = score, ch
+    if not best or best_score < 0.5:
+        return "", ""
+    body = re.sub(r"\s+", " ", best.get("text", "")).strip()[:max_chars]
+    if _clean_text_ratio(body) < 0.7:
+        return "", ""
+    return "Mere data me ye mila (%s): %s" % (best.get("file", "?"), body), best.get("file", "")
+
+
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -6200,7 +6249,24 @@ def main(argv):
     if argv[0] == "--vault-clean":
         cfg = load_config()
         d = data_dir(cfg)
-        seen, removed = {}, 0
+        seen, removed, junk = {}, 0, 0
+        # 1) kachra files hatao (gibberish ya bahut chhoti)
+        for root, _dirs, names in os.walk(d):
+            for n in names:
+                if not n.endswith((".md", ".txt")):
+                    continue
+                fp = os.path.join(root, n)
+                try:
+                    txt = open(fp, "r", encoding="utf-8", errors="ignore").read()
+                except OSError:
+                    continue
+                if len(txt) < 150 or _clean_text_ratio(txt) < 0.6:
+                    try:
+                        os.remove(fp)
+                        junk += 1
+                        print("  kachra hataya: %s" % n[:60])
+                    except OSError:
+                        pass
         for n in sorted(os.listdir(d)):
             fp = os.path.join(d, n)
             if not os.path.isfile(fp) or n.startswith("."):
@@ -6219,7 +6285,8 @@ def main(argv):
                 seen[fh] = n
         write_json(IMPORT_HASHES, seen)
         chunks, nfiles, _ = build_index(cfg, force=True)
-        print("\n%d duplicate hataye. Vault: %d file, %d hisse" % (removed, nfiles, len(chunks)))
+        print("\n%d duplicate + %d kachra hataya. Vault: %d file, %d hisse"
+              % (removed, junk, nfiles, len(chunks)))
         return 0
     if argv[0] == "--import-all":
         cfg = load_config()
