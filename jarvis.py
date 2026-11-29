@@ -550,6 +550,45 @@ def self_prepare(request, cfg, key, use_research=True):
     return True, (note or "Badlav taiyar hai"), pend
 
 
+def self_add_tool(desc, cfg, key, confirm=True):
+    """Naya tool add karo - model se sirf code, JSON ki zarurat nahi."""
+    desc = (desc or "").strip()
+    if len(desc) < 5:
+        return False, "batao tool kya kare"
+    slug = re.sub(r"[^a-z0-9]+", "_", desc.lower())[:22].strip("_") or "new_tool"
+    ask = ("Ek Python function likho jo ye kaam kare: %s\n\n"
+           "Niyam: naam `def t_%s(a):` ho, argument `a` ek dict hai, "
+           "sirf stdlib use karo (urllib, json, re, os, time), koi import mat likho, "
+           "network ho to try/except lagao, aur string return karo. "
+           "Sirf function ka code do - koi explanation, koi triple-backtick nahi." % (desc, slug))
+    code = ask_text(cfg, key, "Tum ek senior Python developer ho. Sirf code dete ho.", ask, max_tokens=700)
+    code = re.sub(r"^```[a-zA-Z]*", "", (code or "").strip())
+    code = re.sub(r"```$", "", code).strip()
+    if not code or "def " not in code:
+        return False, "model ne code nahi diya (net/key check karo)"
+    code = re.sub(r"^def\s+\w+\s*\(", "def t_%s(" % slug, code, count=1)
+    parts = code.split("\ndef ")
+    code = parts[0] if parts else code
+    try:
+        compile(code, "<newtool>", "exec")
+    except SyntaxError as exc:
+        return False, "naya code me syntax error: %s" % exc
+    # anchors ko jod kar banao taaki ye code khud match na ho
+    a_fn = "def t_" + "diagnose(a):"
+    a_map = '"diag' + 'nose": t_diag' + 'nose,'
+    a_help = '  {"tool":' + '"diagnose"}'
+    edits = [
+        {"old": a_fn, "new": code.rstrip() + "\n\n\n" + a_fn},
+        {"old": a_map, "new": a_map + '\n    "t_%s": t_%s,' % (slug, slug)},
+        {"old": a_help, "new": '  {"tool":"t_%s","args":{}}   (%s)\n' % (slug, desc[:60]) + a_help},
+    ]
+    ok, msg = self_apply(edits, reason="add tool: %s" % desc[:50], confirm=confirm)
+    if ok:
+        brain_add("skills", "naya tool banaya: t_%s (%s)" % (slug, desc[:60]))
+        return True, "naya tool bana: t_%s | %s" % (slug, str(msg)[:80])
+    return False, msg
+
+
 def self_request(request, cfg, key, confirm=True):
     """User ki request se code khud badlo (safe)."""
     ctx = code_context(request)
@@ -560,7 +599,13 @@ def self_request(request, cfg, key, confirm=True):
     raw = ask_text(cfg, key, SELF_SYSTEM, user)
     plan = extract_json(raw)
     if not isinstance(plan, dict):
-        return False, "model ne theek JSON nahi diya"
+        raw2 = ask_text(cfg, key, "Tum sirf JSON dete ho. Koi text nahi.",
+                        "Is request ke liye edits JSON banao:\n%s\n\nFile ka hissa:\n%s\n\nJSON:"
+                        % (request, ctx[:2500]), max_tokens=900)
+        plan = extract_json(raw2)
+    if not isinstance(plan, dict):
+        return False, ("model ne JSON nahi diya. Pakka raasta chalao: "
+                       "python jarvis.py --add-tool \"kya kaam kare\"")
     edits = plan.get("edits") or []
     note = str(plan.get("note", ""))
     if not edits:
@@ -4286,6 +4331,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --build "idea"      chhoti app banao (single HTML, browser me khulegi)
   python jarvis.py --daily             subah ka routine: briefing + notes + vault
   python jarvis.py --self "kya badalna hai"   khud ka code badle (backup + test ke saath)
+  python jarvis.py --add-tool "kya kaam kare"   naya tool banao (pakka raasta)
   python jarvis.py --selfcheck    apna code theek hai ya nahi
   python jarvis.py --restore      pichhla backup wapas laao
   python jarvis.py --briefing     subah ki chhoti briefing
@@ -6697,6 +6743,15 @@ def main(argv):
         ok, msg = self_request(text, cfg, load_key(), confirm=True)
         print(("OK: " if ok else "NAHI: ") + msg)
         return 0 if ok else 1
+    if argv[0] == "--add-tool":
+        cfg = load_config()
+        desc = " ".join(argv[1:]).strip()
+        if not desc:
+            print('Use: python jarvis.py --add-tool "weather batane wala tool"')
+            return 1
+        ok_t, msg_t = self_add_tool(desc, cfg, load_key())
+        print(("OK: " if ok_t else "FAIL: ") + msg_t)
+        return 0 if ok_t else 1
     if argv[0] == "--selfcheck":
         ok, msg = self_verify()
         print("Self check: %s (%s)" % ("OK" if ok else "FAIL", msg))
