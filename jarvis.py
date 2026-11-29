@@ -550,6 +550,81 @@ def self_prepare(request, cfg, key, use_research=True):
     return True, (note or "Badlav taiyar hai"), pend
 
 
+def cloud_tool_create(desc, cfg, key):
+    """Naya CLOUD tool banao - GitHub Actions par chalega, phone par nahi."""
+    desc = (desc or "").strip()
+    if len(desc) < 5:
+        return False, "batao tool kya kare"
+    slug = re.sub(r"[^a-z0-9]+", "_", desc.lower())[:30].strip("_") or "cloud_tool"
+    ask = ("Ek Python script likho jo ye kaam kare: %s\n\n"
+           "Niyam: sirf stdlib (json, sys, os, re, urllib, datetime, csv), koi pip package nahi. "
+           "Script ka entry: `if __name__ == '__main__': main()` aur main() me sys.argv[1] se JSON args padho. "
+           "Galat input par bhi crash na ho (try/except). Output print karo. "
+           "Sirf code do - koi explanation nahi, koi triple-backtick nahi." % desc)
+    code = ask_text(cfg, key, "Tum ek senior Python developer ho. Sirf code dete ho.", ask, max_tokens=900)
+    code = re.sub(r"^```[a-zA-Z]*", "", (code or "").strip())
+    code = re.sub(r"```$", "", code).strip()
+    if not code or "def " not in code:
+        return False, "model ne code nahi diya (net/key check karo)"
+    try:
+        compile(code, "<cloudtool>", "exec")
+    except SyntaxError as exc:
+        return False, "code me syntax error: %s" % exc
+    tok = gh_token()
+    if not tok:
+        return False, "GitHub token nahi (--setkey github)"
+    repo = cfg.get("code_repo") or "bhupendarsingh785/Jarvis-3"
+    path = "tools/%s.py" % slug
+    url = "/repos/%s/contents/%s" % (repo, path)
+    body = {"message": "cloud tool: %s" % desc[:50],
+            "content": base64.b64encode(code.encode()).decode()}
+    cur, _e = gh_api(url, "GET", None, tok)
+    if cur and cur.get("sha"):
+        body["sha"] = cur["sha"]
+    res, err = gh_api(url, "PUT", body, tok)
+    if not res:
+        return False, "GitHub par save nahi hua: %s" % (err or "")
+    brain_add("skills", "cloud tool banaya: %s (%s)" % (slug, desc[:50]))
+    return True, "cloud tool bana: %s | chalao: --run-cloud %s" % (slug, slug)
+
+
+def cloud_tool_run(slug, args="{}", cfg=None, wait=75):
+    """GitHub Actions par tool chalao, result wapas laao."""
+    cfg = cfg or load_config()
+    tok = gh_token()
+    if not tok:
+        return False, "GitHub token nahi"
+    repo = cfg.get("code_repo") or "bhupendarsingh785/Jarvis-3"
+    slug = re.sub(r"[^a-zA-Z0-9_]+", "_", (slug or "").strip())
+    try:
+        json.loads(args)
+    except Exception:
+        args = json.dumps({"raw": str(args)})
+    res, err = gh_api("/repos/%s/actions/workflows/jarvis-tool.yml/dispatches" % repo,
+                      "POST", {"ref": "main", "inputs": {"tool": slug, "args": args}}, tok)
+    if err and "204" not in str(err):
+        return False, "workflow start nahi hua: %s" % str(err)[:100]
+    t_end = time.time() + wait
+    while time.time() < t_end:
+        time.sleep(8)
+        runs, _e = gh_api("/repos/%s/actions/runs?per_page=1" % repo, "GET", None, tok)
+        wf = ((runs or {}).get("workflow_runs") or [{}])[0] if isinstance(runs, dict) else {}
+        if wf.get("status") == "completed":
+            break
+    files, _e2 = gh_api("/repos/%s/contents/results" % repo, "GET", None, tok)
+    if not isinstance(files, list) or not files:
+        return False, "result file nahi mili (workflow chal raha hoga - thodi der baad dekho)"
+    mine = [f for f in files if str(f.get("name", "")).startswith(slug)]
+    if not mine:
+        return False, "is tool ka result nahi mila"
+    latest = sorted(mine, key=lambda f: f.get("name", ""))[-1]
+    data, _e3 = gh_api("/repos/%s/contents/results/%s" % (repo, latest["name"]), "GET", None, tok)
+    if not data or not data.get("content"):
+        return False, "result padha nahi ja saka"
+    txt = base64.b64decode(data["content"]).decode("utf-8", "ignore")
+    return True, txt[:1500]
+
+
 def self_add_tool(desc, cfg, key, confirm=True):
     """Naya tool add karo - model se sirf code, JSON ki zarurat nahi."""
     desc = (desc or "").strip()
@@ -4331,7 +4406,9 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --build "idea"      chhoti app banao (single HTML, browser me khulegi)
   python jarvis.py --daily             subah ka routine: briefing + notes + vault
   python jarvis.py --self "kya badalna hai"   khud ka code badle (backup + test ke saath)
-  python jarvis.py --add-tool "kya kaam kare"   naya tool banao (pakka raasta)
+  python jarvis.py --add-tool "kya kaam kare"   phone me naya tool banao
+  python jarvis.py --cloud-tool "kya kaam kare"  GITHUB par chalne wala tool banao
+  python jarvis.py --run-cloud <tool> '{...}'    cloud tool chalao (phone par load nahi)
   python jarvis.py --selfcheck    apna code theek hai ya nahi
   python jarvis.py --restore      pichhla backup wapas laao
   python jarvis.py --briefing     subah ki chhoti briefing
@@ -6743,6 +6820,26 @@ def main(argv):
         ok, msg = self_request(text, cfg, load_key(), confirm=True)
         print(("OK: " if ok else "NAHI: ") + msg)
         return 0 if ok else 1
+    if argv[0] == "--cloud-tool":
+        cfg = load_config()
+        desc = " ".join(argv[1:]).strip()
+        if not desc:
+            print('Use: python jarvis.py --cloud-tool "kya kaam kare"')
+            return 1
+        ok_c, msg_c = cloud_tool_create(desc, cfg, load_key())
+        print(("OK: " if ok_c else "FAIL: ") + msg_c)
+        return 0 if ok_c else 1
+    if argv[0] == "--run-cloud":
+        cfg = load_config()
+        if len(argv) < 2:
+            print('Use: python jarvis.py --run-cloud <tool> \'{"key":"value"}\'')
+            return 1
+        slug_c = argv[1]
+        args_c = argv[2] if len(argv) > 2 else "{}"
+        print("GitHub par chal raha hai (%s)..." % slug_c)
+        ok_r, msg_r = cloud_tool_run(slug_c, args_c, cfg)
+        print(("OK:\n" if ok_r else "FAIL: ") + str(msg_r)[:1200])
+        return 0 if ok_r else 1
     if argv[0] == "--add-tool":
         cfg = load_config()
         desc = " ".join(argv[1:]).strip()
