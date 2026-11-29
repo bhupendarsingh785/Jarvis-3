@@ -73,15 +73,15 @@ DEFAULT_CONFIG = {
     "providers": "gemini,groq,openrouter,local",   # is order me try karega
     "groq_model": "llama-3.3-70b-versatile",
     "openrouter_model": "meta-llama/llama-3.3-70b-instruct:free",
-    "provider_timeout": 10,
-    "turn_budget": 12,
+    "provider_timeout": 7,
+    "turn_budget": 10,
     "code_repo": "bhupendarsingh785/Jarvis-3",     # public - sirf code
     "private_repo": "bhupendarsingh785/jarvis",    # private - dimaag + data
     "backup_vault": True,        # private repo me data jaata hai
     "auto_brain": True,          # khud decide kare kaunsa dimaag
     "race": True,                # saare providers ek saath (jo pehle aaye)
-    "race_timeout": 7,
-    "ui_timeout": 22,
+    "race_timeout": 6,
+    "ui_timeout": 14,
     "local_timeout": 15,            # browser ko is second ke andar jawab ya saaf message
     "speed": "balanced",         # fast | balanced | quality
     "brain": "gemini",           # gemini | local  (local = phone me hi model, zero internet, zero paisa)
@@ -3112,6 +3112,71 @@ CHAT_WORDS = ("kaisi ho", "kaise ho", "tum kaisi", "thanks", "shukriya", "theek 
               "tumhara naam", "kaun ho tum")
 
 
+INSTANT = (
+    (("kaise ho", "kaisi ho", "kaise hain", "कैसी हो", "कैसे हो", "how are you"),
+     "Main bilkul theek hoon Boss, tum sunao - aaj kya karna hai?"),
+    (("tumhara naam", "tera naam", "who are you", "तुम्हारा नाम", "naam kya"),
+     "Main Jarvis hoon - tumhari apni assistant, isi phone me."),
+    (("kya kar sakti", "kya kar sakta", "capabilities", "क्या कर सकती"),
+     "Main baat kar sakti hoon, tumhara data yaad rakh sakti hoon, internet se research, "
+     "app chalana, note likhna, aur khud ko update karna - sab isi phone me."),
+    (("time kya", "kitne baje", "समय क्या", "कितने बजे"), None),
+    (("thank", "shukriya", "dhanyavad", "थैंक"), "Koi baat nahi Boss, khushi hui."),
+    (("good night", "so jao", "shubh ratri"), "Good night Boss, aaram karo. Main yahin hoon."),
+    (("good morning", "subah bakhair", "suprabhat"), "Subah bakhair Boss! Aaj ka din shandar jaye."),
+)
+
+
+def instant_reply(text, cfg):
+    """Chhoti baat-cheet ka turant jawab (model ki zarurat nahi)."""
+    t = (text or "").strip().lower()
+    if len(t) > 60:
+        return ""
+    for keys, ans in INSTANT:
+        if any(k in t for k in keys):
+            if ans is None:
+                return "Abhi %s baje hain Boss." % datetime.now().strftime("%I:%M %p")
+            return ans
+    return ""
+
+
+def quick_answer(text, cfg, max_chars=420):
+    """Local data se TURANT jawab (model ke bina) - internet/limit ka jhanjhat nahi."""
+    t = (text or "").strip()
+    if len(t) < 6:
+        return "", ""
+    try:
+        chunks, _n, _c = build_index(cfg)
+    except Exception:
+        return "", ""
+    q = _tokens(t)
+    if len(q) < 2:
+        return "", ""
+    best, best_score = [], 0.0
+    for ch in chunks:
+        toks = _tokens(ch.get("text", ""))
+        if not toks:
+            continue
+        common = q & toks
+        if len(common) < 2:
+            continue
+        score = len(common) / float(len(q))
+        if score > best_score:
+            best_score, best = score, [ch]
+        elif score == best_score and len(best) < 2:
+            best.append(ch)
+    if best_score < 0.34 or not best:
+        return "", ""
+    parts = []
+    for ch in best[:2]:
+        txt = re.sub(r"\s+", " ", ch.get("text", "")).strip()
+        parts.append(txt[:300])
+    body = " ".join(parts)[:max_chars]
+    src = best[0].get("file", "?")
+    say = "Mere data me ye mila (%s): %s" % (src, body)
+    return say, src
+
+
 def data_context(query, cfg, k=None):
     """Vault se sirf tab hisse do jab sawaal sach me data ka ho (warna khaali)."""
     q_raw = (query or "").strip()
@@ -3282,7 +3347,12 @@ def ask_race(cfg, mem, user_part, key, extra=None, timeout=9):
 
 
 def ask_remote(cfg, mem, user_part, key, extra=None):
-    """Gemini -> Groq -> OpenRouter -> local, jo pehle chale."""
+    """Apna faisla -> race -> sequential -> local."""
+    if isinstance(user_part, str) and not extra:
+        inst = instant_reply(user_part, cfg)
+        if inst:
+            LAST_PROVIDER["name"] = "instant"
+            return {"say": inst, "do": []}
     if cfg.get("auto_brain", True):
         order, why = brain_choice(user_part if isinstance(user_part, str) else "", cfg)
         DECISION["why"] = why
@@ -5405,6 +5475,11 @@ def serve(cfg, port=8080):
                 t0 = time.time()
                 vflag = bool(body.get("voice"))
                 parts = [x.strip() for x in text.splitlines() if x.strip()] or [text]
+                inst = instant_reply(text, cfg)
+                if inst and not vflag:
+                    self._send(200, json.dumps({"say": inst, "provider": "instant",
+                                                "spoke": False, "seconds": 0.0}))
+                    return
                 box = {"say": "", "err": ""}
 
                 def _work():
@@ -5418,13 +5493,19 @@ def serve(cfg, port=8080):
 
                 th = threading.Thread(target=_work, daemon=True)
                 th.start()
-                th.join(float(cfg.get("ui_timeout", 20)))
+                th.join(float(cfg.get("ui_timeout", 14)))
                 if th.is_alive():
-                    # latka hua - user ko turant saaf jawab do, kaam background me chalta rahe
+                    qa, src = quick_answer(parts[0] if parts else text, cfg)
+                    if qa:
+                        self._send(200, json.dumps({
+                            "say": qa, "provider": "local-data", "spoke": False,
+                            "seconds": round(time.time() - t0, 1)}))
+                        return
                     self._send(200, json.dumps({
-                        "say": "Abhi jawab nahi bana Boss - net ya limit ka issue lag raha hai. "
-                               "Dobara bolo ya 'offline' mode try karo.",
-                        "provider": "timeout", "seconds": round(time.time() - t0, 1)}))
+                        "say": "Ek second Boss - net slow hai. Aapke data me iska jawab nahi mila. "
+                               "Dobara bolo ya thoda saaf poochho.",
+                        "provider": "timeout", "spoke": False,
+                        "seconds": round(time.time() - t0, 1)}))
                     return
                 if box["err"]:
                     self._send(200, json.dumps({"error": box["err"]}))
