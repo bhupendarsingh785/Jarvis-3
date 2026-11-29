@@ -3733,8 +3733,12 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
         return {"say": qa, "do": []}
     if not qa and text_part and not _tool_extra and not extra:
         # vault me kuch nahi mila -> general dimaag (model, phir web) - refusal nahi
-        raced_g = ask_race(cfg, mem, user_part, key,
-                           timeout=float(cfg.get("race_timeout", 7))) if cfg.get("race", True) else None
+        _now = time.time()
+        _cool = all(PROVIDER_COOL.get(p, 0) > _now for p in ("groq", "gemini", "openrouter"))
+        raced_g = None
+        if cfg.get("race", True) and not _cool and cloud_ready(cfg):
+            raced_g = ask_race(cfg, mem, user_part, key,
+                               timeout=float(cfg.get("race_timeout", 5)))
         if raced_g:
             return raced_g
         _wb = {"txt": "", "src": []}
