@@ -5489,28 +5489,38 @@ def main(argv):
     if argv[0] == "--update":
         cfg = load_config()
         repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
-        url = ("https://raw.githubusercontent.com/%s/main/jarvis.py?t=%d"
-               % (repo, int(time.time())))
-        print("Update: %s" % url)
+        tok = gh_token()
+        raw = ""
+        # 1) GitHub API (cache nahi, hamesha naya)
+        api = "https://api.github.com/repos/%s/contents/jarvis.py" % repo
         try:
-            raw = fetch_page(url, 900000, raw=True) if "raw=True" in "" else None
-        except Exception:
-            raw = None
-        if not raw:
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": UA})
-                with urllib.request.urlopen(req, timeout=40) as r:
-                    raw = r.read().decode("utf-8", "ignore")
-            except Exception as exc:
-                print("FAIL download: %s" % str(exc)[:100])
-                return 1
+            hdrs = {"User-Agent": UA, "Accept": "application/vnd.github.raw"}
+            if tok:
+                hdrs["Authorization"] = "Bearer %s" % tok
+            req = urllib.request.Request(api, headers=hdrs)
+            with urllib.request.urlopen(req, timeout=40) as r:
+                raw = r.read().decode("utf-8", "ignore")
+        except Exception as exc:
+            print("API fail (%s) - raw link try" % str(exc)[:60])
+        # 2) raw link
+        if not raw or len(raw) < 50000:
+            for url in ("https://raw.githubusercontent.com/%s/main/jarvis.py" % repo,
+                        "https://cdn.jsdelivr.net/gh/%s@main/jarvis.py" % repo):
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": UA})
+                    with urllib.request.urlopen(req, timeout=40) as r:
+                        raw = r.read().decode("utf-8", "ignore")
+                    if raw and len(raw) > 50000:
+                        break
+                except Exception:
+                    continue
         if not raw or len(raw) < 50000 or "def main(" not in raw:
-            print("FAIL: file theek nahi (%d bytes)" % len(raw or ""))
+            print("FAIL: code nahi mila (%d bytes)" % len(raw or ""))
             return 1
         try:
             compile(raw, SELF_PATH, "exec")
         except SyntaxError as exc:
-            print("FAIL: naya code me syntax error (%s) - purana chalu hai" % exc)
+            print("FAIL: syntax error (%s) - purana chalu hai" % exc)
             return 1
         try:
             import shutil as _sh
