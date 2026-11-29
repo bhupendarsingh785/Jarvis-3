@@ -75,7 +75,9 @@ DEFAULT_CONFIG = {
     "openrouter_model": "meta-llama/llama-3.3-70b-instruct:free",
     "provider_timeout": 10,
     "turn_budget": 12,
-    "backup_vault": False,       # public repo me data nahi (privacy)
+    "code_repo": "bhupendarsingh785/Jarvis-3",     # public - sirf code
+    "private_repo": "bhupendarsingh785/jarvis",    # private - dimaag + data
+    "backup_vault": True,        # private repo me data jaata hai
     "auto_brain": True,          # khud decide kare kaunsa dimaag
     "race": True,                # saare providers ek saath (jo pehle aaye)
     "race_timeout": 7,
@@ -624,7 +626,7 @@ def gh_brain_sync(cfg, direction="push"):
     tok = gh_token()
     if not tok:
         return False, "GitHub token nahi (python jarvis.py --setkey github)"
-    repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
+    repo = cfg.get("private_repo") or cfg.get("brain_repo") or "bhupendarsingh785/jarvis"
     path = cfg.get("brain_path") or "jarvis-kit/brain/brain.json"
     url = "/repos/%s/contents/%s" % (repo, path)
     if direction == "pull":
@@ -5489,7 +5491,7 @@ def main(argv):
         return 0
     if argv[0] == "--update":
         cfg = load_config()
-        repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
+        repo = cfg.get("code_repo") or "bhupendarsingh785/Jarvis-3"
         tok = gh_token()
         raw = ""
         # 1) GitHub API (cache nahi, hamesha naya)
@@ -5542,7 +5544,7 @@ def main(argv):
         if not tok:
             print("GitHub token nahi: python jarvis.py --setkey github")
             return 1
-        repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
+        repo = cfg.get("private_repo") or "bhupendarsingh785/jarvis"
         pushed, failed = 0, 0
         # 1) dimaag ki files
         for name in ("brain.json", "memory.json", "state.json", "emotion_lexicon.json",
@@ -5608,7 +5610,7 @@ def main(argv):
         if not tok:
             print("GitHub token nahi")
             return 1
-        repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
+        repo = cfg.get("private_repo") or "bhupendarsingh785/jarvis"
         got = 0
         for name in ("brain.json", "memory.json", "state.json", "emotion_lexicon.json",
                      "topics.json", "collect_queue.json", "config.json"):
@@ -5984,7 +5986,7 @@ def main(argv):
             print("GitHub token nahi: python jarvis.py --setkey github")
             return 1
         dest = argv[2] if len(argv) > 2 else "jarvis-kit/files/%s" % os.path.basename(src)
-        repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
+        repo = cfg.get("private_repo") or cfg.get("brain_repo") or "bhupendarsingh785/jarvis"
         try:
             with open(src, "rb") as f:
                 content = base64.b64encode(f.read()).decode()
