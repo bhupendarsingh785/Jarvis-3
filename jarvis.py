@@ -3692,6 +3692,16 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
     if qa and (all_cool or not cloud_ready(cfg)):
         LAST_PROVIDER["name"] = "local-data"
         return {"say": qa, "do": []}
+    if not qa and text_part and not _tool_extra and not extra:
+        # vault me kuch nahi mila -> general dimaag (model, phir web) - refusal nahi
+        raced_g = ask_race(cfg, mem, user_part, key,
+                           timeout=float(cfg.get("race_timeout", 7))) if cfg.get("race", True) else None
+        if raced_g:
+            return raced_g
+        gtxt, _gsrc = web_fallback(text_part, cfg, budget=8.0)
+        if gtxt:
+            LAST_PROVIDER["name"] = "web"
+            return {"say": gtxt, "do": []}
     if qa and not _tool_extra:
         # data mila hai - model ko sirf 5 second do, warna data se jawab
         raced = ask_race(cfg, mem, user_part, key, timeout=5.0) if cfg.get("race", True) else None
@@ -4466,6 +4476,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --backup-all     poora dimaag + data private repo me save
   python jarvis.py --restore-all    repo se wapas laao
   python jarvis.py --decide "sawaal"  kis dimaag se jawab dega (aur kyun)
+  python jarvis.py --ask "sawaal"    koi bhi random sawaal
   python jarvis.py --probe          har provider ko test karo (kya fail hai)
   python jarvis.py --auto-learn     ek round khud seekho (bhaav/topic/file)
   python jarvis.py --emotions       bhaav shabdkosh (kya seekha)
@@ -6360,6 +6371,17 @@ def main(argv):
                 except Exception:
                     pass
         print("\n%d file wapas aayi" % got)
+        return 0
+    if argv[0] == "--ask":
+        cfg = load_config()
+        q = " ".join(argv[1:]).strip()
+        if not q:
+            print('Use: python jarvis.py --ask "koi bhi sawaal"')
+            return 1
+        t0 = time.time()
+        say_a = handle_turn(q, cfg, load_memory(), load_key(), heard_text=q)
+        print("\nJarvis: %s" % say_a)
+        print("  [%.1f second | %s]" % (time.time() - t0, LAST_PROVIDER.get("name", "?")))
         return 0
     if argv[0] == "--probe":
         cfg = load_config()
