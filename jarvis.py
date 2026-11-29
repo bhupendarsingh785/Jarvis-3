@@ -75,6 +75,7 @@ DEFAULT_CONFIG = {
     "openrouter_model": "meta-llama/llama-3.3-70b-instruct:free",
     "provider_timeout": 10,
     "turn_budget": 12,
+    "backup_vault": False,       # public repo me data nahi (privacy)
     "auto_brain": True,          # khud decide kare kaunsa dimaag
     "race": True,                # saare providers ek saath (jo pehle aaye)
     "race_timeout": 7,
@@ -5566,7 +5567,12 @@ def main(argv):
             else:
                 failed += 1
                 print("  fail brain/%s" % name)
-        # 2) vault ki files (data/)
+        # 2) vault ki files (data/) - sirf jab chaaho (public repo me privacy)
+        if not cfg.get("backup_vault", False):
+            print("\n  (vault skip - data private hai. Chaho to: --config backup_vault=true)")
+            print("\n%d file %s par save (%d fail)" % (pushed, repo, failed))
+            print("Dekho: https://github.com/%s" % repo)
+            return 0
         d = data_dir(cfg)
         n = 0
         for root, _dirs, names in os.walk(d):
