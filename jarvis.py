@@ -5939,7 +5939,15 @@ def main(argv):
         print(USAGE)
         return 0
     if argv[0] == "--version":
-        print("jarvis.py %s" % VERSION)
+        try:
+            _sz = os.path.getsize(SELF_PATH)
+            _mt = datetime.fromtimestamp(os.path.getmtime(SELF_PATH)).strftime("%d-%m %H:%M")
+        except OSError:
+            _sz, _mt = 0, "?"
+        print("jarvis.py %s | %d bytes | %s" % (VERSION, _sz, _mt))
+        print("tools: %d | brain: %d facts | vault: %d file"
+              % (len(TOOLS), len(load_brain()["facts"]),
+                 len({c.get("file") for c in (build_index(load_config())[0] or [])})))
         return 0
     if argv[0] == "--selftest":
         return selftest()
