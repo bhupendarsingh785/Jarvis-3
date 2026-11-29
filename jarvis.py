@@ -7,6 +7,15 @@ def _clean_text_ratio(t):
     return good / float(len(t))
 
 
+META_FILES = ("agents.md", "readme.md", "claude.md", "instructions.md", "prompt.md",
+              "system.md", "rules.md", "notes.md", "todo.md", "agents", "claude")
+
+
+def is_meta_file(name):
+    n = str(name or "").lower().strip()
+    return any(n == m or n.startswith(m) for m in META_FILES)
+
+
 def quick_answer(text, cfg, max_chars=420):
     """Local data se TURANT jawab - sirf saaf aur sach me match karne wale hisse se."""
     t = (text or "").strip()
@@ -22,6 +31,8 @@ def quick_answer(text, cfg, max_chars=420):
     best, best_score = None, 0.0
     for ch in chunks:
         txt = ch.get("text", "")
+        if is_meta_file(ch.get("file", "")):
+            continue
         if len(txt) < 80 or _clean_text_ratio(txt) < 0.72:
             continue
         toks = _tokens(txt)
@@ -29,6 +40,8 @@ def quick_answer(text, cfg, max_chars=420):
             continue
         common = q & toks
         if len(common) < 3:
+            continue
+        if len(common) / float(len(q)) < 0.5:
             continue
         score = len(common) / float(len(q))
         fname_hit = len(q & _tokens(ch.get("file", "")))
@@ -40,7 +53,7 @@ def quick_answer(text, cfg, max_chars=420):
             score -= 0.2
         if score > best_score:
             best_score, best = score, ch
-    if not best or best_score < 0.55:
+    if not best or best_score < 0.6:
         return "", ""
     body = re.sub(r"\s+", " ", best.get("text", "")).strip()[:max_chars]
     if _clean_text_ratio(body) < 0.7:
@@ -4525,6 +4538,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --learn 20        vault ki files se seekho
   python jarvis.py --import-all /sdcard/Download   poora folder vault me
   python jarvis.py --vault-clean     duplicate + kachra hatao
+  python jarvis.py --vault-rm "naam" naam se file hatao (jaise agents)
   python jarvis.py --backup-all      dimaag + data private repo me
   python jarvis.py --restore-all     private repo se wapas laao
   python jarvis.py --probe           har provider test karo
@@ -6623,6 +6637,26 @@ def main(argv):
         ok_l, msg = learn_from_vault(cfg, load_key(), limit=n)
         print(("OK: " if ok_l else "FAIL: ") + msg)
         return 0 if ok_l else 1
+    if argv[0] == "--vault-rm":
+        cfg = load_config()
+        pat = (argv[1] if len(argv) > 1 else "").strip().lower()
+        if not pat:
+            print('Use: python jarvis.py --vault-rm "agents"   (naam ka hissa)')
+            return 1
+        d = data_dir(cfg)
+        n = 0
+        for root, _dirs, names in os.walk(d):
+            for fn in names:
+                if pat in fn.lower():
+                    try:
+                        os.remove(os.path.join(root, fn))
+                        n += 1
+                        print("  hataya: %s" % fn[:60])
+                    except OSError:
+                        pass
+        chunks, nfiles, _c = build_index(cfg, force=True)
+        print("%d file hatayi. Vault: %d file, %d hisse" % (n, nfiles, len(chunks)))
+        return 0
     if argv[0] == "--vault-clean":
         cfg = load_config()
         d = data_dir(cfg)
