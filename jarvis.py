@@ -3146,7 +3146,8 @@ TTS_COOL = {"until": 0, "told": False}
 LAST_PROVIDER = {"name": "", "trace": []}
 
 
-GROQ_GOOD = ("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "llama3-70b-8192",
+GROQ_GOOD = ("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-20b",
+             "qwen/qwen3-32b", "llama3-70b-8192",
              "llama3-8b-8192", "qwen/qwen3-32b", "openai/gpt-oss-20b", "openai/gpt-oss-120b",
              "gemma2-9b-it", "mixtral-8x7b-32768")
 
@@ -3593,6 +3594,8 @@ def _one_provider(prov, cfg, mem, user_part, key, extra, out, lock_s):
             msgs = ask_messages(cfg, mem, text_part, extra)
             raw = openai_chat(prov, msgs, cfg, pk)
             plan = extract_json(raw) if raw else None
+            if not plan and raw and len(str(raw).strip()) > 2:
+                plan = {"say": strip_reasoning(strip_markdown(str(raw)))[:600], "do": []}
         dt = time.time() - t0
         say = str((plan or {}).get("say", "")).strip()
         if say:
@@ -3798,6 +3801,10 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
                     continue
                 msgs = ask_messages(cfg, mem, text_part, extra)
                 raw = openai_chat(prov, msgs, cfg, pkey)
+                if raw and not extract_json(raw):
+                    plan_txt = {"say": strip_reasoning(strip_markdown(str(raw)))[:600], "do": []}
+                    LAST_PROVIDER["name"] = prov
+                    return plan_txt
                 if not raw and "timed out" in PROVIDER_ERR.get(prov, ""):
                     raw = openai_chat(prov, msgs, cfg, pkey)
                 if not raw and prov == "groq":
