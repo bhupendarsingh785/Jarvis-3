@@ -856,7 +856,127 @@ RELATION_STYLE = {"boss": {"address": "Boss", "warmth": 1.0}, "dost": {"address"
                   "ajnabi": {"address": "", "warmth": 0.6}}
 
 
+EMO_LEX_PATH = os.path.join(JARVIS_DIR, "emotion_lexicon.json")
+EMO_SEED = {
+    "happy": ("khush", "khushi", "mazaa", "achha", "badhiya", "shandar", "zabardast", "wah", "haha",
+              "\u0916\u0941\u0936", "\u092e\u091c\u093c\u093e", "\u0905\u091a\u094d\u0938\u093e"),
+    "sad": ("udaas", "dukh", "bura", "afsos", "rona", "akela",
+            "\u0926\u0941\u0916", "\u0909\u0926\u093e\u0938"),
+    "angry": ("gussa", "bakwas", "faltu", "chup", "bewakoof",
+              "\u0917\u0941\u0938\u094d\u0938\u093e", "\u092c\u0915\u0935\u093e\u0938"),
+    "fear": ("dar", "darr", "ghabra", "tension", "pareshan", "\u0921\u0930", "\u0924\u0928\u093e\u0935"),
+    "love": ("pyaar", "pyar", "mohabbat", "dil", "jaan", "\u092a\u094d\u092f\u093e\u0930", "\u0926\u093f\u0932"),
+    "surprise": ("hairan", "aashcharya", "arre", "wow", "\u0939\u0948\u0930\u093e\u0928"),
+    "tired": ("thak", "thaka", "neend", "aaram", "rest", "\u0925\u0915", "\u0928\u0940\u0902\u0926"),
+    "excited": ("josh", "excited", "zabardast", "chalo", "\u091c\u094b\u0936"),
+}
+
+
+def emo_lex_load():
+    d = read_json(EMO_LEX_PATH, {})
+    if not isinstance(d, dict):
+        d = {}
+    words = d.get("words") or {}
+    if not words:
+        for emo, ws in EMO_SEED.items():
+            for w in ws:
+                words.setdefault(w, {})[emo] = 1.0
+    return {"words": words, "learned": int(d.get("learned", 0)), "updated": d.get("updated", "")}
+
+
+def emo_lex_save(d):
+    d["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+    write_json(EMO_LEX_PATH, d)
+
+
+def emo_detect(text):
+    """Seekhe hue lexicon se bhaav pakdo. (emotion, score, hits)"""
+    lex = emo_lex_load()["words"]
+    t = (text or "").lower()
+    toks = re.findall(r"[\w\u0900-\u097F]+", t)
+    score, hits = {}, []
+    for tok in toks:
+        for key in (tok, tok[:6]):
+            if key in lex:
+                for emo, w in lex[key].items():
+                    score[emo] = score.get(emo, 0) + float(w)
+                hits.append(tok)
+                break
+    if not score:
+        return "", 0.0, []
+    best = max(score.items(), key=lambda x: x[1])
+    return best[0], best[1], hits[:6]
+
+
+def emo_learn(text, signal, amount=1.0):
+    """Asli baat se bhaav seekho."""
+    mapping = {"praised": "happy", "scolded": "sad", "fail": "tired",
+               "success": "excited", "love": "love", "angry": "angry"}
+    emo = mapping.get(str(signal).lower(), "")
+    if not emo:
+        return 0
+    lex = emo_lex_load()
+    words = lex["words"]
+    skip = ("hai", "hoon", "karo", "nahi", "aap", "mera", "tera", "\u0939\u0948", "\u0928\u0939\u0940\u0902")
+    toks = [w for w in re.findall(r"[\w\u0900-\u097F]+", (text or "").lower())
+            if len(w) > 3 and w not in skip][:40]
+    for tok in toks:
+        words.setdefault(tok, {})
+        words[tok][emo] = min(6.0, words[tok].get(emo, 0) + 0.25 * amount)
+    lex["learned"] = int(lex.get("learned", 0)) + len(toks)
+    emo_lex_save(lex)
+    if toks:
+        journal_add("seekha", "%s bhaav ke %d shabd" % (emo, len(toks)))
+    return len(toks)
+
+
+def emo_learn_web(cfg, key, limit=3):
+    """Duniya/web se bhaav ke shabd seekho."""
+    topics = ["list of emotions and feelings words",
+              "Hindi emotion words list meaning",
+              "emotional vocabulary English Hindi"]
+    got = 0
+    for t in topics[:limit]:
+        try:
+            ok_c, _msg = collect_topic(t, cfg, key, n=2)
+            got += 1 if ok_c else 0
+        except Exception:
+            pass
+    lex = emo_lex_load()
+    chunks, _n, _c = build_index(cfg)
+    added = 0
+    for ch in chunks[:400]:
+        txt = ch.get("text", "").lower()
+        for emo, ws in EMO_SEED.items():
+            for w in ws:
+                if w in txt and emo not in lex["words"].get(w, {}):
+                    lex["words"].setdefault(w, {})[emo] = 0.8
+                    added += 1
+    lex["learned"] = int(lex.get("learned", 0)) + added
+    emo_lex_save(lex)
+    return got, added
+
+
+def emo_show():
+    lex = emo_lex_load()
+    words = lex["words"]
+    print("BHAV SHABDKOSH")
+    print("  shabd: %d | seekhe: %d | update: %s"
+          % (len(words), lex.get("learned", 0), lex.get("updated", "?")))
+    top = sorted(words.items(), key=lambda kv: -sum(kv[1].values()))[:14]
+    for w, sc in top:
+        best = max(sc.items(), key=lambda x: x[1])
+        print("  %-14s -> %s (%.1f)" % (w[:14], best[0], best[1]))
+
+
 def pick_emotion(text, cfg=None):
+    try:
+        emo_l, score_l, _h = emo_detect(text)
+        if emo_l and score_l >= 1.0:
+            return {"angry": "serious", "fear": "caring", "love": "caring",
+                    "tired": "sad", "surprise": "surprised"}.get(emo_l, emo_l)
+    except Exception:
+        pass
     t = (text or "").lower()
     table = (("sad", ("dukh", "udaas", "bura laga", "afsos", "chali gayi")),
              ("caring", ("aaram", "dhyan", "pyaar", "khayal", "theek ho", "thak")),
@@ -3477,8 +3597,10 @@ def handle_turn(user_part, cfg, mem, key, heard_text="", voice=False):
         low_u = (heard_text or "").lower()
         if any(w in low_u for w in ("shabash", "wah", "achha kaam", "badhiya", "thank", "dhanyavad", "love you")):
             state_event("praised", 1.0, heard_text[:80])
+            emo_learn(heard_text, "praised")
         elif any(w in low_u for w in ("bakwas", "kharab", "kaam nahi", "bewakoof", "ganda", "faltu")):
             state_event("scolded", 1.0, heard_text[:80])
+            emo_learn(heard_text, "scolded")
         if actions and done_lines:
             state_event("success" if len(done_lines) >= len(actions) else "fail", 0.6,
                         "%d kaam" % len(done_lines))
@@ -3931,6 +4053,9 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --restore-all    repo se wapas laao
   python jarvis.py --decide "sawaal"  kis dimaag se jawab dega (aur kyun)
   python jarvis.py --probe          har provider ko test karo (kya fail hai)
+  python jarvis.py --emotions       bhaav shabdkosh (kya seekha)
+  python jarvis.py --feel-learn     web se bhaav ke shabd seekho
+  python jarvis.py --feel-teach happy "text"   khud sikhao
   python jarvis.py --state          andar ki haalat (mood, energy, shareer)
   python jarvis.py --feel praised   bhaav badlo (success/fail/praised/scolded/rest)
   python jarvis.py --agent new "Naam" "role"    naya agent banao
@@ -5674,6 +5799,24 @@ def main(argv):
                 print("    %-11s ok=%d fail=%d last=%.1fs" % (pv, stv["ok"], stv["fail"], stv["last"]))
         print("\n  model groq    : %s" % cfg.get("groq_model"))
         print("  chain         : %s" % cfg.get("providers"))
+        return 0
+    if argv[0] == "--emotions":
+        emo_show()
+        return 0
+    if argv[0] == "--feel-learn":
+        cfg = load_config()
+        got, added = emo_learn_web(cfg, load_key())
+        print("Web se %d source, %d naye shabd-bhaav jode" % (got, added))
+        emo_show()
+        return 0
+    if argv[0] == "--feel-teach":
+        if len(argv) < 3:
+            print('Use: python jarvis.py --feel-teach happy "text"')
+            return 1
+        n = emo_learn(" ".join(argv[2:]),
+                      {"happy": "success", "sad": "scolded", "angry": "angry",
+                       "love": "love", "fear": "fail"}.get(argv[1], "success"))
+        print("%d shabd '%s' bhaav me jode" % (n, argv[1]))
         return 0
     if argv[0] == "--state":
         state_show()
