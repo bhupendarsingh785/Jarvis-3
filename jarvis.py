@@ -623,7 +623,7 @@ def gh_brain_sync(cfg, direction="push"):
     tok = gh_token()
     if not tok:
         return False, "GitHub token nahi (python jarvis.py --setkey github)"
-    repo = cfg.get("brain_repo") or "bhupendarsingh785/jarvis"
+    repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
     path = cfg.get("brain_path") or "jarvis-kit/brain/brain.json"
     url = "/repos/%s/contents/%s" % (repo, path)
     if direction == "pull":
@@ -4620,7 +4620,7 @@ def push_project(pdir, repo=None, path_prefix="jarvis-kit/projects"):
     tok = gh_token()
     if not tok:
         return False, "GitHub token nahi"
-    repo = repo or "bhupendarsingh785/jarvis"
+    repo = repo or "bhupendarsingh785/Jarvis-3"
     slug = os.path.basename(pdir.rstrip("/"))
     ok_n, fail_n = 0, 0
     for name in sorted(os.listdir(pdir)):
@@ -5488,42 +5488,40 @@ def main(argv):
         return 0
     if argv[0] == "--update":
         cfg = load_config()
-        tok = gh_token()
-        if not tok:
-            print("GitHub token nahi: python jarvis.py --setkey github")
-            return 1
-        repo = cfg.get("brain_repo") or "bhupendarsingh785/jarvis"
-        print("Update: %s se naya jarvis.py laa raha hoon..." % repo)
-        res, err = gh_api("/repos/%s/contents/jarvis.py" % repo, "GET", None, tok)
-        if not (res and res.get("content")):
-            print("FAIL: %s" % (err or "file nahi mili"))
+        repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
+        url = "https://raw.githubusercontent.com/%s/main/jarvis.py" % repo
+        print("Update: %s" % url)
+        try:
+            raw = fetch_page(url, 900000, raw=True) if "raw=True" in "" else None
+        except Exception:
+            raw = None
+        if not raw:
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=40) as r:
+                    raw = r.read().decode("utf-8", "ignore")
+            except Exception as exc:
+                print("FAIL download: %s" % str(exc)[:100])
+                return 1
+        if not raw or len(raw) < 50000 or "def main(" not in raw:
+            print("FAIL: file theek nahi (%d bytes)" % len(raw or ""))
             return 1
         try:
-            raw = base64.b64decode(res["content"])
-        except Exception as exc:
-            print("FAIL decode: %s" % exc)
+            compile(raw, SELF_PATH, "exec")
+        except SyntaxError as exc:
+            print("FAIL: naya code me syntax error (%s) - purana chalu hai" % exc)
             return 1
-        if len(raw) < 50000 or b"def main(" not in raw:
-            print("FAIL: file theek nahi lagti (%d bytes)" % len(raw))
-            return 1
-        bak = SELF_PATH + ".bak"
         try:
             import shutil as _sh
-            _sh.copyfile(SELF_PATH, bak)
+            _sh.copyfile(SELF_PATH, SELF_PATH + ".bak")
             tmp = SELF_PATH + ".new"
-            with open(tmp, "wb") as f:
+            with open(tmp, "w", encoding="utf-8") as f:
                 f.write(raw)
-            try:
-                compile(raw.decode("utf-8", "ignore"), SELF_PATH, "exec")
-            except SyntaxError as exc:
-                os.remove(tmp)
-                print("FAIL: naya code me syntax error (%s) - purana chalu hai" % exc)
-                return 1
             os.replace(tmp, SELF_PATH)
         except OSError as exc:
             print("FAIL write: %s" % exc)
             return 1
-        print("OK: update ho gaya (%d bytes). Purana backup: %s" % (len(raw), bak))
+        print("OK: update ho gaya (%d bytes). Backup: jarvis.py.bak" % len(raw))
         print("Ab chalao: bash ~/jarvis/start.sh")
         return 0
     if argv[0] == "--backup-all":
@@ -5532,7 +5530,7 @@ def main(argv):
         if not tok:
             print("GitHub token nahi: python jarvis.py --setkey github")
             return 1
-        repo = cfg.get("brain_repo") or "bhupendarsingh785/jarvis"
+        repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
         pushed, failed = 0, 0
         # 1) dimaag ki files
         for name in ("brain.json", "memory.json", "state.json", "emotion_lexicon.json",
@@ -5593,7 +5591,7 @@ def main(argv):
         if not tok:
             print("GitHub token nahi")
             return 1
-        repo = cfg.get("brain_repo") or "bhupendarsingh785/jarvis"
+        repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
         got = 0
         for name in ("brain.json", "memory.json", "state.json", "emotion_lexicon.json",
                      "topics.json", "collect_queue.json", "config.json"):
@@ -5969,7 +5967,7 @@ def main(argv):
             print("GitHub token nahi: python jarvis.py --setkey github")
             return 1
         dest = argv[2] if len(argv) > 2 else "jarvis-kit/files/%s" % os.path.basename(src)
-        repo = cfg.get("brain_repo") or "bhupendarsingh785/jarvis"
+        repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
         try:
             with open(src, "rb") as f:
                 content = base64.b64encode(f.read()).decode()
@@ -6011,7 +6009,7 @@ def main(argv):
         print("Use: --mind show | push | pull")
         return 1
     if argv[0] == "--update":
-        url = ("https://raw.githubusercontent.com/bhupendarsingh785/jarvis/"
+        url = ("https://raw.githubusercontent.com/bhupendarsingh785/Jarvis-3/"
                "main/jarvis-kit/jarvis.py")
         print("Naya version laa raha hoon...")
         try:
