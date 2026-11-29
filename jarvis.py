@@ -440,43 +440,94 @@ def groq_transcribe(wav_bytes, key, cfg=None, lang=None):
         return "", str(exc)[:60]
 
 
-def web_fallback(query, cfg=None, budget=6.0):
-    _deadline = time.time() + budget
-    """Koi API na chale to open web se seedha jawab. (text, sources)"""
+def wiki_summary(topic, lang="en"):
+    """Wikipedia ka saaf summary (1-2 para)."""
+    q = urllib.parse.quote(str(topic).replace(" ", "_")[:80])
     try:
-        hits = ddg_search(query, limit=4) or wiki_search(query) or wiki_search(query, "hi")
-    except Exception as exc:
-        log("web fallback search fail: %s" % exc)
-        hits = []
-    if not hits:
+        req = urllib.request.Request(
+            "https://%s.wikipedia.org/api/rest_v1/page/summary/%s" % (lang, q),
+            headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            d = json.loads(r.read().decode("utf-8", "ignore"))
+        ex = (d.get("extract") or "").strip()
+        return ex if len(ex) > 100 else ""
+    except Exception:
+        return ""
+
+
+def wiki_search_title(topic, lang="en"):
+    """Wikipedia par sahi page ka naam dhoondho."""
+    q = urllib.parse.quote(str(topic)[:90])
+    try:
+        req = urllib.request.Request(
+            "https://%s.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=%s"
+            % (lang, q), headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            d = json.loads(r.read().decode("utf-8", "ignore"))
+        hits = ((d.get("query") or {}).get("search") or [])
+        return hits[0].get("title", "") if hits else ""
+    except Exception:
+        return ""
+
+
+def web_fallback(query, cfg=None, budget=8.0):
+    """Koi API na chale to open web se seedha jawab. Wikipedia summary pehle."""
+    _deadline = time.time() + budget
+    q = (query or "").strip()
+    if not q:
         return "", []
-    words = [w.lower() for w in _WORD.findall(query or "") if len(w) > 3]
+    # 1) Wikipedia summary - sahi page chun kar (keyword match ke saath)
+    words_q = [w.lower() for w in _WORD.findall(q) if len(w) > 3]
+    deva = any("\u0900" <= ch <= "\u097F" for ch in q)
+    langs = ("hi", "en") if deva else ("en", "hi")
+    tries = []
+    for lang in langs:
+        if time.time() > _deadline - 2:
+            break
+        t = wiki_search_title(q, lang)
+        if t:
+            tries.append((t, lang))
+    tries.append((q, langs[0]))
+    best_sum, best_hit = "", 0
+    for cand, lang in tries[:3]:
+        if time.time() > _deadline - 1:
+            break
+        sumry = wiki_summary(cand, lang)
+        if not sumry or len(sumry) < 120:
+            continue
+        low = sumry.lower()
+        hit = sum(1 for w in words_q if w in low)
+        if hit > best_hit:
+            best_sum, best_hit = sumry, hit
+        if best_hit >= 2:
+            break
+    if best_sum and best_hit >= 1:
+        return best_sum[:800], [{"url": "wikipedia", "title": "summary"}]
+    # 2) DuckDuckGo se pehla page padho
+    try:
+        hits = ddg_search(q, limit=3) or []
+    except Exception:
+        hits = []
+    words = [w.lower() for w in _WORD.findall(q) if len(w) > 3]
     junk = ("main page", "create account", "log in", "donate", "random article",
             "privacy policy", "cookie", "jump to", "navigation", "subscribe",
             "sign in", "advertisement", "all rights reserved", "retrieved from")
-    pieces, used = [], []
     for h in hits[:3]:
         if time.time() > _deadline:
-            log("web fallback: time khatam")
             break
-        page = fetch_page(h["url"], 4000)
-        if not page:
+        page = fetch_page(h.get("url", ""), 5000)
+        if not page or len(page) < 300:
             continue
         sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", page)]
         good = [x for x in sentences
-                if 50 < len(x) < 320 and not any(j in x.lower() for j in junk)]
+                if 60 < len(x) < 320 and not any(j in x.lower() for j in junk)]
         if not good:
             continue
         scored = sorted(good, key=lambda x: -sum(1 for w in words if w in x.lower()))
-        take = [x for x in scored[:2] if sum(1 for w in words if w in x.lower()) > 0] or scored[:1]
+        take = [x for x in scored[:3] if sum(1 for w in words if w in x.lower()) > 0]
         if take:
-            pieces.append(" ".join(take))
-            used.append(h)
-        if len(used) >= 2:
-            break
-    if not pieces:
-        return "", used
-    return " ".join(pieces).strip()[:700], used
+            return " ".join(take)[:700], [h]
+    return "", []
 
 
 def ask_text(cfg, key, system, user, max_tokens=1200):
@@ -3686,7 +3737,16 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
                            timeout=float(cfg.get("race_timeout", 7))) if cfg.get("race", True) else None
         if raced_g:
             return raced_g
-        gtxt, _gsrc = web_fallback(text_part, cfg, budget=8.0)
+        _wb = {"txt": "", "src": []}
+        def _wf():
+            try:
+                _wb["txt"], _wb["src"] = web_fallback(text_part, cfg, budget=6.0)
+            except Exception:
+                pass
+        _wt = threading.Thread(target=_wf, daemon=True)
+        _wt.start()
+        _wt.join(7.0)
+        gtxt, _gsrc = _wb["txt"], _wb["src"]
         if gtxt:
             LAST_PROVIDER["name"] = "web"
             return {"say": gtxt, "do": []}
