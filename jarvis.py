@@ -986,6 +986,18 @@ def gh_brain_sync(cfg, direction="push"):
         len(b["facts"]), len(b["style"]), len(b["lessons"]))
 
 
+def _fix_bad_model(cfg):
+    m = str(cfg.get("groq_model") or "").lower()
+    if any(b in m for b in BAD_MODELS):
+        cfg["groq_model"] = "llama-3.3-70b-versatile"
+        try:
+            save_config(cfg)
+        except Exception:
+            pass
+        log("groq model badal diya: %s" % cfg["groq_model"])
+    return cfg
+
+
 def load_config():
     return read_json(CONFIG_PATH, DEFAULT_CONFIG)
 
@@ -3146,6 +3158,7 @@ TTS_COOL = {"until": 0, "told": False}
 LAST_PROVIDER = {"name": "", "trace": []}
 
 
+BAD_MODELS = ("allam", "whisper", "tts", "guard", "embed", "playai", "distil-whisper")
 GROQ_GOOD = ("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-20b",
              "qwen/qwen3-32b", "llama3-70b-8192",
              "llama3-8b-8192", "qwen/qwen3-32b", "openai/gpt-oss-20b", "openai/gpt-oss-120b",
@@ -3158,7 +3171,7 @@ def groq_fix_model(cfg, key):
         ids = provider_models("groq", key) or []
     except Exception:
         ids = []
-    ids = [i for i in ids if not any(b in i.lower() for b in ("whisper", "tts", "guard", "embed"))]
+    ids = [i for i in ids if not any(b in i.lower() for b in BAD_MODELS)]
     if not ids:
         return ""
     pick = ""
@@ -3598,6 +3611,9 @@ def _one_provider(prov, cfg, mem, user_part, key, extra, out, lock_s):
                 plan = {"say": strip_reasoning(strip_markdown(str(raw)))[:600], "do": []}
         dt = time.time() - t0
         say = str((plan or {}).get("say", "")).strip()
+        if say and looks_gibberish(say):
+            log("%s: kachra jawab reject" % prov)
+            say = ""
         if say:
             with lock_s:
                 if "plan" not in out:
@@ -3998,6 +4014,28 @@ def wake_ok(text, cfg):
 REASONING_MARKS = ("the user is", "the user wants", "the user said", "i should", "i need to",
                    "previous context", "i'll ", "let me ", "my response", "in hinglish",
                    "max 2 lines", "words max", "the assistant", "user asked", "so i ")
+
+
+def looks_gibberish(text):
+    """Jawab kachra hai? (numbers bhar, shabd nahi)."""
+    t = (text or "").strip()
+    if len(t) < 8:
+        return True
+    letters = sum(1 for c in t if c.isalpha())
+    digits = sum(1 for c in t if c.isdigit())
+    if letters < 8:
+        return True
+    if digits > letters * 0.6:
+        return True
+    words = [w for w in re.findall(r"[A-Za-z\u0900-\u097F]{3,}", t)]
+    if len(words) < 3:
+        return True
+    num_tokens = re.findall(r"\d+(?:[./:]\d+)*", t)
+    if len(num_tokens) >= 4:
+        return True
+    if len(num_tokens) > len(words):
+        return True
+    return False
 
 
 def strip_reasoning(text):
