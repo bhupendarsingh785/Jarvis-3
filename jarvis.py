@@ -27,20 +27,35 @@ def _sig_tokens(text):
 
 
 def quick_answer(text, cfg, max_chars=420):
-    """Sirf tab jawab do jab vault me SACH ME strong match ho. Warna khaali."""
+    """Sirf tab jab vault me SACH ME strong match ho. Sawaal-type par nahi."""
     t = (text or "").strip()
     if len(t) < 6:
         return "", ""
+    low = t.lower()
+    is_question = any(w in low for w in ("kyun", "kaise", "kya", "kab", "kahan", "kaun",
+                                         "batao", "\u0915\u094d\u092f\u094b\u0902", "\u0915\u0948\u0938\u0947",
+                                         "\u0915\u094d\u092f\u093e", "\u0915\u092c"))
     try:
         chunks, _n, _c = build_index(cfg)
     except Exception:
         return "", ""
     q = _sig_tokens(t)
-    if len(q) < 2:
+    if not q:
         return "", ""
-    best, best_score = None, 0.0
+    if len(q) < 2:
+        # ek hi shabd - sirf file naam match par jawab do
+        for ch in chunks:
+            fn = ch.get("file", "").lower().replace("-", " ").replace("_", " ")
+            if any(w in fn for w in q if len(w) > 3):
+                body = re.sub(r"\s+", " ", ch.get("text", "")).strip()[:max_chars]
+                if len(body) > 80:
+                    return ("Mere data me ye mila (%s): %s" % (ch.get("file", "?"), body),
+                            ch.get("file", ""))
+        return "", ""
+    best, best_score, best_fname = None, 0.0, False
     for ch in chunks:
-        if is_meta_file(ch.get("file", "")):
+        fname_raw = ch.get("file", "")
+        if is_meta_file(fname_raw):
             continue
         txt = ch.get("text", "")
         if len(txt) < 80 or _clean_text_ratio(txt) < 0.72:
@@ -49,19 +64,21 @@ def quick_answer(text, cfg, max_chars=420):
         if not toks:
             continue
         common = q & toks
-        need = len(q) if len(q) <= 3 else max(3, int(round(len(q) * 0.8)))
-        if len(common) < need:
+        if len(common) < len(q):
             continue
+        fname = fname_raw.lower().replace("-", " ").replace("_", " ")
+        fname_hit = any(w in fname for w in q if len(w) > 4)
+        if is_question and not fname_hit:
+            continue          # sawaal-type par file-naam match zaroori
         score = len(common) / float(len(q))
-        fname = ch.get("file", "").lower().replace("-", " ").replace("_", " ")
-        if any(w in fname for w in q):
-            score += 0.25
+        if fname_hit:
+            score += 0.3
         head = _tokens(txt[:250])
         if not (q & head):
             score -= 0.3
         if score > best_score:
-            best_score, best = score, ch
-    if not best or best_score < 0.75:
+            best_score, best, best_fname = score, ch, fname_hit
+    if not best or best_score < 0.7:
         return "", ""
     body = re.sub(r"\s+", " ", best.get("text", "")).strip()[:max_chars]
     if _clean_text_ratio(body) < 0.7:
@@ -3463,43 +3480,6 @@ def instant_reply(text, cfg):
                 return "Battery status nahi mila Boss."
             return ans
     return ""
-
-
-def quick_answer(text, cfg, max_chars=420):
-    """Local data se TURANT jawab (model ke bina) - internet/limit ka jhanjhat nahi."""
-    t = (text or "").strip()
-    if len(t) < 6:
-        return "", ""
-    try:
-        chunks, _n, _c = build_index(cfg)
-    except Exception:
-        return "", ""
-    q = _tokens(t)
-    if len(q) < 2:
-        return "", ""
-    best, best_score = [], 0.0
-    for ch in chunks:
-        toks = _tokens(ch.get("text", ""))
-        if not toks:
-            continue
-        common = q & toks
-        if len(common) < 2:
-            continue
-        score = len(common) / float(len(q))
-        if score > best_score:
-            best_score, best = score, [ch]
-        elif score == best_score and len(best) < 2:
-            best.append(ch)
-    if best_score < 0.34 or not best:
-        return "", ""
-    parts = []
-    for ch in best[:2]:
-        txt = re.sub(r"\s+", " ", ch.get("text", "")).strip()
-        parts.append(txt[:300])
-    body = " ".join(parts)[:max_chars]
-    src = best[0].get("file", "?")
-    say = "Mere data me ye mila (%s): %s" % (src, body)
-    return say, src
 
 
 def data_context(query, cfg, k=None):
