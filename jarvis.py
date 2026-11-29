@@ -127,6 +127,7 @@ DEFAULT_CONFIG = {
     "code_repo": "bhupendarsingh785/Jarvis-3",     # public - sirf code
     "private_repo": "bhupendarsingh785/jarvis",    # private - dimaag + data
     "backup_vault": True,        # private repo me data jaata hai
+    "allow_local": False,        # panel me local model band (warna 20-30s lagta hai)
     "auto_learn": True,          # khud seekhti rahe (bhaav, topic, file)
     "auto_learn_min": 15,
     "auto_brain": True,          # khud decide kare kaunsa dimaag
@@ -400,7 +401,8 @@ def groq_transcribe(wav_bytes, key, cfg=None, lang=None):
         return "", str(exc)[:60]
 
 
-def web_fallback(query, cfg=None):
+def web_fallback(query, cfg=None, budget=6.0):
+    _deadline = time.time() + budget
     """Koi API na chale to open web se seedha jawab. (text, sources)"""
     try:
         hits = ddg_search(query, limit=4) or wiki_search(query) or wiki_search(query, "hi")
@@ -415,7 +417,10 @@ def web_fallback(query, cfg=None):
             "sign in", "advertisement", "all rights reserved", "retrieved from")
     pieces, used = [], []
     for h in hits[:3]:
-        page = fetch_page(h["url"], 8000)
+        if time.time() > _deadline:
+            log("web fallback: time khatam")
+            break
+        page = fetch_page(h["url"], 4000)
         if not page:
             continue
         sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", page)]
@@ -3209,6 +3214,9 @@ INSTANT = (
      "Main baat kar sakti hoon, tumhara data yaad rakh sakti hoon, internet se research, "
      "app chalana, note likhna, aur khud ko update karna - sab isi phone me."),
     (("time kya", "kitne baje", "समय क्या", "कितने बजे"), None),
+    (("kitna data", "कितना डाटा", "कितना डेटा", "kaunsa data", "कौन सा डाटा", "vault me kya",
+      "kitni file", "कितनी फाइल"), "@VAULT@"),
+    (("battery", "बैटरी", "charge kitna", "चार्ज"), "@BATTERY@"),
     (("thank", "shukriya", "dhanyavad", "थैंक"), "Koi baat nahi Boss, khushi hui."),
     (("good night", "so jao", "shubh ratri"), "Good night Boss, aaram karo. Main yahin hoon."),
     (("good morning", "subah bakhair", "suprabhat"), "Subah bakhair Boss! Aaj ka din shandar jaye."),
@@ -3224,6 +3232,20 @@ def instant_reply(text, cfg):
         if any(k in t for k in keys):
             if ans is None:
                 return "Abhi %s baje hain Boss." % datetime.now().strftime("%I:%M %p")
+            if ans == "@VAULT@":
+                try:
+                    return vault_summary(cfg, max_files=12)
+                except Exception:
+                    return "Data dekh nahi payi Boss."
+            if ans == "@BATTERY@":
+                try:
+                    b = body_read()
+                    if b.get("battery") is not None:
+                        return "Battery %d%% hai Boss%s." % (
+                            b["battery"], ", charge par hai" if b.get("charging") else "")
+                except Exception:
+                    pass
+                return "Battery status nahi mila Boss."
             return ans
     return ""
 
@@ -3456,6 +3478,20 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
     last_err = ""
     deadline = time.time() + float(cfg.get("turn_budget", 15))
     LAST_PROVIDER["trace"] = []
+    now_t0 = time.time()
+    _tool_extra = isinstance(extra, str) and extra.startswith("Tool results")
+    qa, _qsrc = quick_answer(text_part, cfg) if (text_part and not _tool_extra) else ("", "")
+    all_cool = all(PROVIDER_COOL.get(p, 0) > now_t0 for p in ("groq", "gemini", "openrouter"))
+    if qa and (all_cool or not cloud_ready(cfg)):
+        LAST_PROVIDER["name"] = "local-data"
+        return {"say": qa, "do": []}
+    if qa and not _tool_extra:
+        # data mila hai - model ko sirf 5 second do, warna data se jawab
+        raced = ask_race(cfg, mem, user_part, key, timeout=5.0) if cfg.get("race", True) else None
+        if raced:
+            return raced
+        LAST_PROVIDER["name"] = "local-data"
+        return {"say": qa, "do": []}
     if text_part and not extra and cfg.get("race", True):
         raced = ask_race(cfg, mem, user_part, key, timeout=float(cfg.get("race_timeout", 9)))
         if raced:
