@@ -132,7 +132,7 @@ DEFAULT_CONFIG = {
     "auto_brain": True,          # khud decide kare kaunsa dimaag
     "race": True,                # saare providers ek saath (jo pehle aaye)
     "race_timeout": 6,
-    "ui_timeout": 14,
+    "ui_timeout": 12,
     "local_timeout": 15,            # browser ko is second ke andar jawab ya saaf message
     "speed": "balanced",         # fast | balanced | quality
     "brain": "gemini",           # gemini | local  (local = phone me hi model, zero internet, zero paisa)
@@ -3200,7 +3200,8 @@ CHAT_WORDS = ("kaisi ho", "kaise ho", "tum kaisi", "thanks", "shukriya", "theek 
 
 
 INSTANT = (
-    (("kaise ho", "kaisi ho", "kaise hain", "कैसी हो", "कैसे हो", "how are you"),
+    (("kaise ho", "kaisi ho", "kaise hain", "kaisi hai", "theek ho", "theek hai", "thik ho",
+      "कैसी हो", "कैसे हो", "ठीक हो", "ठीक है", "होकर", "how are you", "kaisi"),
      "Main bilkul theek hoon Boss, tum sunao - aaj kya karna hai?"),
     (("tumhara naam", "tera naam", "who are you", "तुम्हारा नाम", "naam kya"),
      "Main Jarvis hoon - tumhari apni assistant, isi phone me."),
@@ -5639,6 +5640,12 @@ def serve(cfg, port=8080):
                 th.start()
                 th.join(float(cfg.get("ui_timeout", 14)))
                 if th.is_alive():
+                    inst2 = instant_reply(text, cfg)
+                    if inst2:
+                        self._send(200, json.dumps({
+                            "say": inst2, "provider": "instant", "spoke": False,
+                            "seconds": round(time.time() - t0, 1)}))
+                        return
                     qa, src = quick_answer(parts[0] if parts else text, cfg)
                     if qa:
                         self._send(200, json.dumps({
@@ -5646,9 +5653,9 @@ def serve(cfg, port=8080):
                             "seconds": round(time.time() - t0, 1)}))
                         return
                     self._send(200, json.dumps({
-                        "say": "Ek second Boss - net slow hai. Aapke data me iska jawab nahi mila. "
-                               "Dobara bolo ya thoda saaf poochho.",
-                        "provider": "timeout", "spoke": False,
+                        "say": "Haan Boss, main yahin hoon. Net thoda slow hai - tum bolo, "
+                               "main sun rahi hoon.",
+                        "provider": "graceful", "spoke": False,
                         "seconds": round(time.time() - t0, 1)}))
                     return
                 if box["err"]:
