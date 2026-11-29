@@ -4381,6 +4381,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --collect-plan "domain"   bahar ke 20 naye research topics banao
   python jarvis.py --topics [a,b,c]    topic list dekho / apne topic daalo
   python jarvis.py --bulk 5            list se 5 topic ka web data laao (resumable)
+  python jarvis.py --collect-all 8     poora curriculum (120+ topic) batch me laao
   python jarvis.py --collect-new 6     naye topics khud banao aur data laao (purane skip)
   python jarvis.py --collect "topic"   ek topic ka data laakar vault me daalo
   python jarvis.py --auto-collect  jo kami hai wo khud web se laao
@@ -5306,6 +5307,66 @@ def deep_research(topic, cfg, key, build=False, sub_n=4, verbose=True,
 
 TOPICS_PATH = os.path.join(JARVIS_DIR, "topics.json")
 
+
+CURRICULUM = {
+    "code": [
+        "Python standard library modules overview", "Python file handling and pathlib",
+        "Python requests and urllib HTTP basics", "Python argparse command line tools",
+        "Python json csv sqlite3 usage", "Python decorators and generators",
+        "Python exception handling best practices", "Python threading vs multiprocessing",
+        "Python asyncio basics", "Python virtual environments and pip",
+        "Python unit testing with unittest", "Python packaging with setuptools",
+        "JavaScript fetch API and promises", "JavaScript async await",
+        "JavaScript DOM manipulation basics", "HTML forms and input validation",
+        "CSS flexbox and grid layout", "SQL select join group by tutorial",
+        "SQLite database design basics", "Git branching and merging workflow",
+        "GitHub Actions workflow basics", "REST API design principles",
+        "Linux shell scripting basics", "Android Termux command line tools",
+        "Regular expressions tutorial",
+    ],
+    "ai": [
+        "Large language model fundamentals", "Prompt engineering techniques",
+        "Retrieval augmented generation architecture", "Vector embeddings explained",
+        "Fine tuning vs prompting comparison", "Quantization of neural networks",
+        "Transformer architecture explained", "Tokenization in language models",
+        "Speech recognition architecture overview", "Text to speech synthesis methods",
+        "Emotion recognition from speech", "Reinforcement learning basics",
+        "Model evaluation metrics", "Hallucination in language models",
+        "AI agent tool use patterns", "Small language models on device",
+        "Data cleaning for machine learning", "Dataset licensing and ethics",
+        "Neural network training basics", "Attention mechanism explained",
+    ],
+    "lang": [
+        "Hindi grammar basics", "Hinglish code switching linguistics",
+        "Hindi Devanagari script and pronunciation", "Hindi idioms and phrases",
+        "English to Hindi translation challenges", "Indian English usage",
+        "Hindi emotion vocabulary", "Urdu Hindi language relationship",
+        "Storytelling structure in Hindi", "Hindi poetry metre basics",
+        "Hindi numbers and counting", "Common Hindi proverbs",
+    ],
+    "business": [
+        "YouTube monetization policy 2026", "Content creator business models",
+        "Digital marketing fundamentals", "SEO basics for websites",
+        "Freelancing platforms and pricing", "Indian startup ecosystem overview",
+        "GST basics for small business India", "UPI payment system overview",
+        "Personal finance budgeting basics", "Investment basics India mutual funds",
+        "Brand building for small creators", "Email marketing basics",
+    ],
+    "science": [
+        "ISRO missions overview", "Chandrayaan programme details",
+        "Gaganyaan human spaceflight", "Indian satellite launch vehicles",
+        "Renewable energy in India", "Electric vehicle technology basics",
+        "Semiconductor manufacturing overview", "Quantum computing basics",
+        "Climate change India impact", "Water conservation methods",
+    ],
+    "tools": [
+        "GitHub API basics", "Docker containers explained",
+        "Cloud computing free tiers", "Serverless functions overview",
+        "Open source licensing types", "Linux package managers",
+        "Termux API commands", "Android automation with ADB",
+        "Screen reading with uiautomator", "Text editor vim basics",
+    ],
+}
 
 TOPIC_PACKS = {
     "voice": [
@@ -6357,6 +6418,30 @@ def main(argv):
                 d["topics"].append(t)
         topics_save(d)
         print("Topics ab: %d" % len(d["topics"]))
+        return 0
+    if argv[0] == "--collect-all":
+        cfg = load_config()
+        key_a = load_key()
+        n = 8
+        for a in argv[1:]:
+            if a.isdigit():
+                n = int(a)
+        data = topics_load()
+        existing = {t.lower() for t in data["topics"]}
+        added = 0
+        for cat, topics in CURRICULUM.items():
+            for t in topics:
+                if t.lower() not in existing:
+                    data["topics"].append(t)
+                    existing.add(t.lower())
+                    added += 1
+        topics_save(data)
+        pending = [t for t in data["topics"] if t not in data["done"]]
+        print("Curriculum: %d naye topic jode | total %d | baaki %d"
+              % (added, len(data["topics"]), len(pending)))
+        done, msg = bulk_collect(cfg, key_a, limit=n)
+        print(("OK: " if done else "INFO: ") + msg)
+        print("\nAage: python jarvis.py --collect-all %d" % n)
         return 0
     if argv[0] == "--collect-new":
         cfg = load_config()
