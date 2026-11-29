@@ -4414,6 +4414,35 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --briefing     subah ki chhoti briefing
   python jarvis.py --vault        vault me kaunsi files hain
   python jarvis.py --import <path>  file/folder/zip vault me daalo (data.txt, notes.zip...)
+  python jarvis.py --auto-learn      ek round khud seekho (bhaav/topic/file)
+  python jarvis.py --emotions        bhaav shabdkosh (kya seekha)
+  python jarvis.py --feel-learn      web se bhaav ke shabd seekho
+  python jarvis.py --feel-teach happy "text"   bhaav sikhao
+  python jarvis.py --state           andar ki haalat (mood, energy, shareer)
+  python jarvis.py --feel praised    bhaav badlo (success/fail/praised/scolded)
+  python jarvis.py --agent new "Naam" "role"   naya agent banao
+  python jarvis.py --agent list      saare agents
+  python jarvis.py --agent run <slug> "kaam"   agent ko kaam do
+  python jarvis.py --agent auto "kaam"         khud agent bana kar chalao
+  python jarvis.py --pack voice|youtube|agent  ready-made 12 topics
+  python jarvis.py --topics [a,b,c]  topic list dekho / daalo
+  python jarvis.py --bulk 5          list se 5 topic ka data laao
+  python jarvis.py --collect-new 6   naye topics khud banao + data laao
+  python jarvis.py --collect "topic" ek topic ka data laao
+  python jarvis.py --auto-collect    queue se data laao
+  python jarvis.py --queue "topic"   seekhne ke liye topic daalo
+  python jarvis.py --deep "topic" [--project] [--include] [--push]   bada research
+  python jarvis.py --learn 20        vault ki files se seekho
+  python jarvis.py --import-all /sdcard/Download   poora folder vault me
+  python jarvis.py --vault-clean     duplicate + kachra hatao
+  python jarvis.py --backup-all      dimaag + data private repo me
+  python jarvis.py --restore-all     private repo se wapas laao
+  python jarvis.py --probe           har provider test karo
+  python jarvis.py --decide "sawaal" kis dimaag se jawab dega
+  python jarvis.py --bugs            code me bug check
+  python jarvis.py --fix-bugs        pehla bug khud theek karo
+  python jarvis.py --behaviour relation=dost place=ghar   insan jaisa vyavhaar
+  python jarvis.py --push-file <path> [repo/path]   koi file GitHub par daalo
   python jarvis.py --version
 """
 
