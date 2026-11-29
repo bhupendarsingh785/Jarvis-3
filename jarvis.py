@@ -6224,8 +6224,8 @@ def main(argv):
                 expect = int((meta or {}).get("size") or 0) if isinstance(meta, dict) else 0
             except Exception:
                 expect = 0
-            for url in ("https://raw.githubusercontent.com/%s/main/jarvis.py" % repo,
-                        "https://api.github.com/repos/%s/contents/jarvis.py" % repo):
+            for url in ("https://api.github.com/repos/%s/contents/jarvis.py" % repo,
+                        "https://raw.githubusercontent.com/%s/main/jarvis.py" % repo):
                 try:
                     hdrs = {"User-Agent": UA}
                     if "api.github.com" in url:
