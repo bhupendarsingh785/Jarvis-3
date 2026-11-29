@@ -5489,7 +5489,8 @@ def main(argv):
     if argv[0] == "--update":
         cfg = load_config()
         repo = cfg.get("brain_repo") or "bhupendarsingh785/Jarvis-3"
-        url = "https://raw.githubusercontent.com/%s/main/jarvis.py" % repo
+        url = ("https://raw.githubusercontent.com/%s/main/jarvis.py?t=%d"
+               % (repo, int(time.time())))
         print("Update: %s" % url)
         try:
             raw = fetch_page(url, 900000, raw=True) if "raw=True" in "" else None
