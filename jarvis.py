@@ -550,6 +550,68 @@ def self_prepare(request, cfg, key, use_research=True):
     return True, (note or "Badlav taiyar hai"), pend
 
 
+def cloud_collect(topics, cfg=None, per_topic=2, wait=180):
+    """GitHub Actions par data collect karo - phone par load nahi. (ok, msg)"""
+    cfg = cfg or load_config()
+    tok = gh_token()
+    if not tok:
+        return False, "GitHub token nahi"
+    repo = cfg.get("code_repo") or "bhupendarsingh785/Jarvis-3"
+    tlist = topics if isinstance(topics, list) else [x.strip() for x in str(topics).split(",") if x.strip()]
+    if not tlist:
+        return False, "topics khaali"
+    res, err = gh_api("/repos/%s/actions/workflows/collect.yml/dispatches" % repo, "POST",
+                      {"ref": "main", "inputs": {"topics": ", ".join(tlist),
+                                                 "count": str(len(tlist)),
+                                                 "per_topic": str(per_topic)}}, tok)
+    if err and "204" not in str(err):
+        return False, "workflow start nahi hua (token me 'workflow' scope chahiye): %s" % str(err)[:90]
+    t_end = time.time() + wait
+    while time.time() < t_end:
+        time.sleep(10)
+        runs, _e = gh_api("/repos/%s/actions/runs?per_page=1" % repo, "GET", None, tok)
+        wf = ((runs or {}).get("workflow_runs") or [{}])[0] if isinstance(runs, dict) else {}
+        if wf.get("status") == "completed":
+            return True, "cloud collect poora (%s)" % wf.get("conclusion", "?")
+    return True, "cloud collect chalu hai - thodi der baad --pull-vault chalao"
+
+
+def pull_vault(cfg=None, limit=400):
+    """GitHub repo ke vault/ se files phone me utaaro. (ok, msg)"""
+    cfg = cfg or load_config()
+    tok = gh_token()
+    if not tok:
+        return False, "GitHub token nahi"
+    repo = cfg.get("code_repo") or "bhupendarsingh785/Jarvis-3"
+    d = data_dir(cfg)
+    os.makedirs(d, exist_ok=True)
+    files, _e = gh_api("/repos/%s/contents/vault" % repo, "GET", None, tok)
+    if not isinstance(files, list) or not files:
+        return False, "vault folder repo me nahi mila"
+    got, skip = 0, 0
+    for f in files[:limit]:
+        name = str(f.get("name", ""))
+        if not name.endswith((".md", ".txt")):
+            continue
+        dest = os.path.join(d, name)
+        if os.path.exists(dest) and os.path.getsize(dest) > 200:
+            skip += 1
+            continue
+        data, _e2 = gh_api("/repos/%s/contents/vault/%s" % (repo, name), "GET", None, tok)
+        if not data or not data.get("content"):
+            continue
+        try:
+            raw = base64.b64decode(data["content"])
+            with open(dest, "wb") as fh:
+                fh.write(raw)
+            got += 1
+        except Exception:
+            pass
+    chunks, nfiles, _c = build_index(cfg, force=True)
+    return True, "%d nayi file utari (%d pehle se thi). Vault: %d file, %d hisse" % (
+        got, skip, nfiles, len(chunks))
+
+
 def cloud_tool_create(desc, cfg, key):
     """Naya CLOUD tool banao - GitHub Actions par chalega, phone par nahi."""
     desc = (desc or "").strip()
@@ -4408,6 +4470,8 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --daily             subah ka routine: briefing + notes + vault
   python jarvis.py --self "kya badalna hai"   khud ka code badle (backup + test ke saath)
   python jarvis.py --add-tool "kya kaam kare"   phone me naya tool banao
+  python jarvis.py --cloud-collect 8   GITHUB par data collect karo (phone par load nahi)
+  python jarvis.py --pull-vault        GitHub se data phone me utaaro
   python jarvis.py --cloud-tool "kya kaam kare"  GITHUB par chalne wala tool banao
   python jarvis.py --run-cloud <tool> '{...}'    cloud tool chalao (phone par load nahi)
   python jarvis.py --selfcheck    apna code theek hai ya nahi
@@ -6942,6 +7006,40 @@ def main(argv):
         ok, msg = self_request(text, cfg, load_key(), confirm=True)
         print(("OK: " if ok else "NAHI: ") + msg)
         return 0 if ok else 1
+    if argv[0] == "--cloud-collect":
+        cfg = load_config()
+        args_c = [a for a in argv[1:] if not a.isdigit()]
+        n_c = 8
+        for a in argv[1:]:
+            if a.isdigit():
+                n_c = int(a)
+        if args_c:
+            topics_c = ", ".join(args_c)
+        else:
+            data_t = topics_load()
+            pend = [t for t in data_t["topics"] if t not in data_t["done"]]
+            if not pend:
+                for cat, tps in CURRICULUM.items():
+                    for t in tps:
+                        if t not in data_t["topics"]:
+                            data_t["topics"].append(t)
+                topics_save(data_t)
+                pend = [t for t in data_t["topics"] if t not in data_t["done"]]
+            topics_c = ", ".join(pend[:n_c])
+            data_t["done"].extend(pend[:n_c])
+            topics_save(data_t)
+        print("Cloud par bhej raha hoon (%d topic)..." % len(topics_c.split(",")))
+        ok_cc, msg_cc = cloud_collect(topics_c, cfg)
+        print(("OK: " if ok_cc else "FAIL: ") + msg_cc)
+        if ok_cc:
+            time.sleep(20)
+            ok_pv, msg_pv = pull_vault(cfg)
+            print(("OK: " if ok_pv else "INFO: ") + msg_pv)
+        return 0 if ok_cc else 1
+    if argv[0] == "--pull-vault":
+        ok_pv, msg_pv = pull_vault(load_config())
+        print(("OK: " if ok_pv else "FAIL: ") + msg_pv)
+        return 0 if ok_pv else 1
     if argv[0] == "--cloud-tool":
         cfg = load_config()
         desc = " ".join(argv[1:]).strip()
