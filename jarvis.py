@@ -16,8 +16,18 @@ def is_meta_file(name):
     return any(n == m or n.startswith(m) for m in META_FILES)
 
 
+STOPWORDS = set("""ka kya hai hain kaise kyun kab kahan kaun kitna kitni kitne mujhe mera
+tum tumhara aap aapka karo karna kar do dedo batao bata chahiye chahta chahti ho hoon
+the is are what why how when where who which me my you your please kuch koi bhi aur ya
+mein me se ko ka ki ke ek ye yeh woh wo nahi haan""".split())
+
+
+def _sig_tokens(text):
+    return {w for w in _tokens(text) if len(w) > 3 and w not in STOPWORDS}
+
+
 def quick_answer(text, cfg, max_chars=420):
-    """Local data se TURANT jawab - sirf saaf aur sach me match karne wale hisse se."""
+    """Sirf tab jawab do jab vault me SACH ME strong match ho. Warna khaali."""
     t = (text or "").strip()
     if len(t) < 6:
         return "", ""
@@ -25,35 +35,33 @@ def quick_answer(text, cfg, max_chars=420):
         chunks, _n, _c = build_index(cfg)
     except Exception:
         return "", ""
-    q = _tokens(t)
+    q = _sig_tokens(t)
     if len(q) < 2:
         return "", ""
     best, best_score = None, 0.0
     for ch in chunks:
-        txt = ch.get("text", "")
         if is_meta_file(ch.get("file", "")):
             continue
+        txt = ch.get("text", "")
         if len(txt) < 80 or _clean_text_ratio(txt) < 0.72:
             continue
         toks = _tokens(txt)
         if not toks:
             continue
         common = q & toks
-        if len(common) < 3:
-            continue
-        if len(common) / float(len(q)) < 0.5:
+        need = len(q) if len(q) <= 3 else max(3, int(round(len(q) * 0.8)))
+        if len(common) < need:
             continue
         score = len(common) / float(len(q))
-        fname_hit = len(q & _tokens(ch.get("file", "")))
-        if fname_hit:
-            score += 0.2
-        # pehle 200 akshar me query ka koi shabd ho
-        head = _tokens(txt[:220])
+        fname = ch.get("file", "").lower().replace("-", " ").replace("_", " ")
+        if any(w in fname for w in q):
+            score += 0.25
+        head = _tokens(txt[:250])
         if not (q & head):
-            score -= 0.2
+            score -= 0.3
         if score > best_score:
             best_score, best = score, ch
-    if not best or best_score < 0.6:
+    if not best or best_score < 0.75:
         return "", ""
     body = re.sub(r"\s+", " ", best.get("text", "")).strip()[:max_chars]
     if _clean_text_ratio(body) < 0.7:
@@ -6379,7 +6387,19 @@ def main(argv):
             print('Use: python jarvis.py --ask "koi bhi sawaal"')
             return 1
         t0 = time.time()
-        say_a = handle_turn(q, cfg, load_memory(), load_key(), heard_text=q)
+        box_a = {"say": ""}
+
+        def _ask_work():
+            box_a["say"] = handle_turn(q, cfg, load_memory(), load_key(), heard_text=q)
+
+        th_a = threading.Thread(target=_ask_work, daemon=True)
+        th_a.start()
+        th_a.join(float(cfg.get("ui_timeout", 14)) + 6)
+        if th_a.is_alive():
+            say_a = (instant_reply(q, cfg) or quick_answer(q, cfg)[0]
+                     or "Net/model slow hai - is sawaal ka jawab abhi nahi bana. Dobara poochho.")
+        else:
+            say_a = box_a["say"]
         print("\nJarvis: %s" % say_a)
         print("  [%.1f second | %s]" % (time.time() - t0, LAST_PROVIDER.get("name", "?")))
         return 0
