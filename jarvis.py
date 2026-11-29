@@ -31,15 +31,16 @@ def quick_answer(text, cfg, max_chars=420):
         if len(common) < 3:
             continue
         score = len(common) / float(len(q))
-        if len(q & _tokens(ch.get("file", ""))):
-            score += 0.15
+        fname_hit = len(q & _tokens(ch.get("file", "")))
+        if fname_hit:
+            score += 0.2
         # pehle 200 akshar me query ka koi shabd ho
         head = _tokens(txt[:220])
         if not (q & head):
             score -= 0.2
         if score > best_score:
             best_score, best = score, ch
-    if not best or best_score < 0.5:
+    if not best or best_score < 0.55:
         return "", ""
     body = re.sub(r"\s+", " ", best.get("text", "")).strip()[:max_chars]
     if _clean_text_ratio(body) < 0.7:
@@ -3399,6 +3400,8 @@ INSTANT = (
     (("kitna data", "कितना डाटा", "कितना डेटा", "kaunsa data", "कौन सा डाटा", "vault me kya",
       "kitni file", "कितनी फाइल"), "@VAULT@"),
     (("battery", "बैटरी", "charge kitna", "चार्ज"), "@BATTERY@"),
+    (("jante ho", "jaanti ho", "apne baare me batao", "tumhare baare me", "kya ho tum",
+      "kaun ho tum"), "@SELF@"),
     (("thank", "shukriya", "dhanyavad", "थैंक"), "Koi baat nahi Boss, khushi hui."),
     (("good night", "so jao", "shubh ratri"), "Good night Boss, aaram karo. Main yahin hoon."),
     (("good morning", "subah bakhair", "suprabhat"), "Subah bakhair Boss! Aaj ka din shandar jaye."),
@@ -3414,6 +3417,15 @@ def instant_reply(text, cfg):
         if any(k in t for k in keys):
             if ans is None:
                 return "Abhi %s baje hain Boss." % datetime.now().strftime("%I:%M %p")
+            if ans == "@SELF@":
+                try:
+                    b = load_brain()
+                    return ("Main Jarvis hoon - %d tools, %d yaadein, %d file ka data. "
+                            "Main baat kar sakti hoon, seekh sakti hoon, research kar sakti hoon, "
+                            "aur apne code me naya tool bhi add kar sakti hoon."
+                            % (len(TOOLS), len(b["facts"]), len(vault_summary(cfg, 1).split(", "))))
+                except Exception:
+                    return "Main Jarvis hoon - tumhari assistant, isi phone me."
             if ans == "@VAULT@":
                 try:
                     return vault_summary(cfg, max_files=12)
@@ -3851,9 +3863,22 @@ SELF_INTENT = ("apna code", "apne code", "khud ko modify", "khud ko theek", "khu
                "apne andar", "naya tool", "tool add", "khud ko behtar")
 
 
+SELF_ACTION = ("upgrade", "badal", "edit", "update kar", "sudhar", "theek kar apne",
+               "naya tool", "tool add", "add karo", "capability", "behtar banao",
+               "code badal", "khud ko banao", "improve", "fix karo apne",
+               "\u0905\u092a\u0928\u0947 \u0906\u092a \u0915\u094b \u092c\u0926\u0932",
+               "\u0905\u092a\u0917\u094d\u0930\u0947\u0921")
+
+
 def is_self_intent(text):
+    """Sirf tab jab sach me apne code me badlav maanga ho (sawaal nahi)."""
     t = (text or "").lower()
-    return any(k in t for k in SELF_INTENT)
+    if not any(k in t for k in SELF_INTENT):
+        return False
+    if any(q in t for q in ("jante ho", "jaanti ho", "jaanta hai", "pata hai", "kya ho tum",
+                            "kaun ho", "kya kar sakti", "kya kar sakta", "batao tum")):
+        return False
+    return any(a in t for a in SELF_ACTION)
 
 
 WAKE_VARIANTS = ("jarvis", "jarvish", "jarviz", "jarwis", "jarvas", "jaarvis",
@@ -7137,6 +7162,11 @@ def main(argv):
                 continue
             if line.lower() in ("exit", "quit", "band"):
                 break
+            _parts = [x.strip() for x in line.splitlines() if x.strip()]
+            if len(_parts) > 1:
+                for _one in _parts:
+                    handle_turn(_one, cfg, mem, key, heard_text=_one)
+                continue
             parts = [x.strip() for x in line.splitlines() if x.strip()]
             for one in (parts if len(parts) > 1 else [line]):
                 handle_turn(one, cfg, mem, key, heard_text=one, voice=True)
