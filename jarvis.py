@@ -5795,34 +5795,44 @@ def main(argv):
         return 0
     if argv[0] == "--update":
         cfg = load_config()
-        repo = cfg.get("code_repo") or "bhupendarsingh785/Jarvis-3"
         tok = gh_token()
+        repos = []
+        for r in (cfg.get("code_repo"), "bhupendarsingh785/Jarvis-3",
+                  cfg.get("private_repo"), "bhupendarsingh785/jarvis"):
+            if r and r not in repos:
+                repos.append(r)
         raw = ""
-        # 1) GitHub API (cache nahi, hamesha naya)
-        api = "https://api.github.com/repos/%s/contents/jarvis.py" % repo
-        try:
+        for repo in repos:
+            # 1) API raw (cache-free)
             hdrs = {"User-Agent": UA, "Accept": "application/vnd.github.raw"}
             if tok:
                 hdrs["Authorization"] = "Bearer %s" % tok
-            req = urllib.request.Request(api, headers=hdrs)
-            with urllib.request.urlopen(req, timeout=40) as r:
-                raw = r.read().decode("utf-8", "ignore")
-        except Exception as exc:
-            print("API fail (%s) - raw link try" % str(exc)[:60])
-        # 2) raw link
-        if not raw or len(raw) < 50000:
-            for url in ("https://raw.githubusercontent.com/%s/main/jarvis.py" % repo,
-                        "https://cdn.jsdelivr.net/gh/%s@main/jarvis.py" % repo):
-                try:
-                    req = urllib.request.Request(url, headers={"User-Agent": UA})
-                    with urllib.request.urlopen(req, timeout=40) as r:
-                        raw = r.read().decode("utf-8", "ignore")
-                    if raw and len(raw) > 50000:
-                        break
-                except Exception:
-                    continue
+            try:
+                req = urllib.request.Request(
+                    "https://api.github.com/repos/%s/contents/jarvis.py" % repo, headers=hdrs)
+                with urllib.request.urlopen(req, timeout=40) as r:
+                    raw = r.read().decode("utf-8", "ignore")
+                if raw and len(raw) > 50000:
+                    print("mila: %s" % repo)
+                    break
+            except Exception:
+                raw = ""
+            # 2) raw link
+            try:
+                req = urllib.request.Request(
+                    "https://raw.githubusercontent.com/%s/main/jarvis.py" % repo,
+                    headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=40) as r:
+                    raw = r.read().decode("utf-8", "ignore")
+                if raw and len(raw) > 50000:
+                    print("mila: %s (raw)" % repo)
+                    break
+            except Exception:
+                raw = ""
         if not raw or len(raw) < 50000 or "def main(" not in raw:
-            print("FAIL: code nahi mila (%d bytes)" % len(raw or ""))
+            print("FAIL: code nahi mila. Internet check karo, ya ek baar ye chalao:")
+            print('curl -fsSL -H "Accept: application/vnd.github.raw" -o jarvis.py '
+                  '"https://api.github.com/repos/bhupendarsingh785/Jarvis-3/contents/jarvis.py"')
             return 1
         try:
             compile(raw, SELF_PATH, "exec")
@@ -5840,7 +5850,6 @@ def main(argv):
             print("FAIL write: %s" % exc)
             return 1
         print("OK: update ho gaya (%d bytes). Backup: jarvis.py.bak" % len(raw))
-        print("Ab chalao: bash ~/jarvis/start.sh")
         return 0
     if argv[0] == "--backup-all":
         cfg = load_config()
