@@ -1269,8 +1269,33 @@ def _fix_bad_model(cfg):
     return cfg
 
 
+BAD_KEY_HINTS = ("aapki_key", "your_key", "yourkey", "yahan", "paste", "<key>", "apikey",
+                 "key_here", "xxx")
+
+
 def load_config():
-    return read_json(CONFIG_PATH, DEFAULT_CONFIG)
+    """Config padho + purani galtiyan khud theek karo."""
+    cfg = read_json(CONFIG_PATH, DEFAULT_CONFIG)
+    if not isinstance(cfg, dict):
+        cfg = dict(DEFAULT_CONFIG)
+    changed = False
+    m = str(cfg.get("groq_model") or "").lower()
+    if any(b in m for b in BAD_MODELS):
+        cfg["groq_model"] = "llama-3.3-70b-versatile"
+        changed = True
+        log("groq model theek kiya: %s" % cfg["groq_model"])
+    for k in ("pexels_key", "pixabay_key"):
+        v = str(cfg.get(k) or "").strip()
+        if v and (len(v) < 20 or any(b in v.lower() for b in BAD_KEY_HINTS)):
+            cfg[k] = ""
+            changed = True
+            log("%s hataayi (placeholder thi)" % k)
+    if changed:
+        try:
+            save_config(cfg)
+        except Exception:
+            pass
+    return cfg
 
 
 def save_config(cfg):
