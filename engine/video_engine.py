@@ -271,7 +271,8 @@ def _palette(time_name):
     return (92, 168, 236), (204, 232, 252), (100, 146, 78)
 
 
-def render_scene(scene, out_dir, t_start=0.0, quality=1.0):
+def render_scene(scene, out_dir, t_start=0.0, quality=1.0, bg_frames_list=None):
+    """bg_frames_list mile to asli footage par characters chadhao."""
     if Image is None:
         raise RuntimeError("Pillow nahi hai: pkg install -y python-pillow")
     os.makedirs(out_dir, exist_ok=True)
@@ -291,9 +292,42 @@ def render_scene(scene, out_dir, t_start=0.0, quality=1.0):
         t = i / FPS
         p = t / max(0.001, dur)
         ease = p * p * (3 - 2 * p)          # smooth camera
+        pan = (-70 + 140 * ease) if ("pan" in cam or "track" in cam) else 0.0
+        if bg_frames_list:
+            try:
+                bp = bg_frames_list[min(i, len(bg_frames_list) - 1)]
+                img = Image.open(bp).convert("RGB").resize((W, H))
+            except Exception:
+                img = Image.new("RGB", (W, H), (18, 20, 26))
+            d = ImageDraw.Draw(img, "RGBA")
+            # halka dark overlay taaki characters dikhein
+            ov = Image.new("RGBA", (W, H), (0, 0, 0, 46))
+            img.paste(ov, (0, 0), ov)
+            d = ImageDraw.Draw(img, "RGBA")
+            for ci, ch in enumerate(chars[:5]):
+                action = str(ch.get("action", "")).lower()
+                emo = str(ch.get("emotion", "")).lower()
+                walk = t * 1.7 if any(k in action for k in ("chal", "walk", "daud", "run")) else 0.12
+                raise_arm = 0.9 if any(k in action for k in ("haath", "wave", "namaste", "ishara")) else 0.0
+                speed = 30 if ("daud" in action or "run" in action) else 0
+                _person(d, W * 0.33 + ci * 96 + t * speed, H * 0.94, 1.12, walk,
+                        SHIRT[ci % len(SHIRT)], SKIN[ci % len(SKIN)], HAIR[ci % len(HAIR)],
+                        raise_arm, emo)
+            if "baaris" in weather or "rain" in weather:
+                _rain(d, t)
+            if "dhund" in weather or "fog" in weather:
+                _fog(img, t)
+            fade = 0.0
+            if t < 0.3:
+                fade = 1 - (t / 0.3)
+            elif t > dur - 0.3:
+                fade = (t - (dur - 0.3)) / 0.3
+            if fade > 0:
+                img = Image.blend(img, Image.new("RGB", (W, H), (0, 0, 0)), min(0.85, fade * 0.85))
+            img.save(os.path.join(out_dir, "f%05d.png" % (int(t_start * FPS) + i)))
+            continue
         img = Image.new("RGB", (W, H), (255, 255, 255))
         d = ImageDraw.Draw(img)
-        pan = (-70 + 140 * ease) if ("pan" in cam or "track" in cam) else 0.0
         # sky
         _sky(d, top, bottom, horizon)
         if night:
@@ -359,17 +393,52 @@ def render_scene(scene, out_dir, t_start=0.0, quality=1.0):
     return n, dur
 
 
-def render_project(project_dir, progress=None):
+def _scene_keywords(sc):
+    bits = [str(sc.get("setting", "")), " ".join(sc.get("env") or []),
+            str(sc.get("time", "")), str(sc.get("weather", ""))]
+    txt = " ".join(bits).lower()
+    words = [w for w in ("river", "nadi", "jungle", "forest", "mountain", "pahad", "city",
+                         "shehar", "road", "sadak", "rain", "baarish", "village", "gaon",
+                         "beach", "samundar", "sunset", "night", "market", "bazaar",
+                         "field", "khet", "waterfall", "tree", "ped") if w in txt]
+    return " ".join(words[:3]) or "nature"
+
+
+def render_project(project_dir, progress=None, stock_cfg=None, use_stock=True):
     import json
     with open(os.path.join(project_dir, "story.json"), encoding="utf-8") as f:
         plan = json.load(f)
     frames_dir = os.path.join(project_dir, "frames")
     os.makedirs(frames_dir, exist_ok=True)
+    bg_root = os.path.join(project_dir, "bg")
+    os.makedirs(bg_root, exist_ok=True)
     total_f, total_s = 0, 0.0
+    stock = None
+    if use_stock:
+        try:
+            import stock as stock  # engine/stock.py
+        except Exception:
+            stock = None
     for sc in plan.get("scenes", []):
-        if progress:
-            progress("scene %s" % sc.get("n"))
-        n, dur = render_scene(sc, frames_dir, total_s)
+        bg_list = None
+        if stock is not None:
+            try:
+                kws = _scene_keywords(sc)
+                if progress:
+                    progress("scene %s bg: %s" % (sc.get("n"), kws))
+                clips = stock.find_clips(kws, stock_cfg or {})
+                if clips:
+                    raw = stock.download_clip(clips[0]["url"], "bg-%s" % kws.replace(" ", "-")[:20])
+                    if raw:
+                        out = os.path.join(bg_root, "scene-%s.mp4" % sc.get("n"))
+                        if stock.to_background(raw, out, float(sc.get("duration") or 4)):
+                            bg_list = stock.bg_frames(out, os.path.join(bg_root, "scene-%s" % sc.get("n")))
+            except Exception as exc:
+                if progress:
+                    progress("bg fail: %s" % str(exc)[:60])
+        if progress and not bg_list:
+            progress("scene %s (apna drawn background)" % sc.get("n"))
+        n, dur = render_scene(sc, frames_dir, total_s, bg_frames_list=bg_list)
         total_f += n
         total_s += dur
     return total_f, total_s

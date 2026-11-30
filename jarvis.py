@@ -683,7 +683,8 @@ def video_render(proj_dir, cfg=None):
     if not os.path.exists(story):
         return False, "story.json nahi hai - pehle --story chalao"
     try:
-        n, dur = ve.render_project(proj_dir, progress=lambda m: print("  render: %s" % m))
+        n, dur = ve.render_project(proj_dir, progress=lambda m: print("  render: %s" % m),
+                                   stock_cfg=cfg or {}, use_stock=bool((cfg or {}).get("stock", True)))
     except Exception as exc:
         return False, "render fail: %s" % str(exc)[:120]
     if not have("ffmpeg"):
@@ -4850,6 +4851,7 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --video-voices <project>    character voices (wav)
   python jarvis.py --video-assemble <project>  clips + voice + subs -> final.mp4
   python jarvis.py --ask "sawaal"    koi bhi random sawaal
+  python jarvis.py --setstock pexels <KEY>   free stock footage key (asli video background)
   python jarvis.py --probe          har provider ko test karo (kya fail hai)
   python jarvis.py --auto-learn     ek round khud seekho (bhaav/topic/file)
   python jarvis.py --emotions       bhaav shabdkosh (kya seekha)
@@ -6952,6 +6954,21 @@ def main(argv):
             say_a = box_a["say"]
         print("\nJarvis: %s" % say_a)
         print("  [%.1f second | %s]" % (time.time() - t0, LAST_PROVIDER.get("name", "?")))
+        return 0
+    if argv[0] == "--setstock":
+        cfg = load_config()
+        if len(argv) < 3:
+            print("Use: python jarvis.py --setstock pexels <KEY>   |   --setstock pixabay <KEY>")
+            print("Free key: pexels.com/api  |  pixabay.com/api/docs")
+            return 1
+        which = argv[1].strip().lower()
+        if which not in ("pexels", "pixabay"):
+            print("sirf pexels ya pixabay")
+            return 1
+        cfg["%s_key" % which] = argv[2].strip()
+        cfg["stock"] = True
+        save_config(cfg)
+        print("OK: %s key save ho gayi - ab video me asli footage aayega" % which)
         return 0
     if argv[0] == "--probe":
         cfg = load_config()
