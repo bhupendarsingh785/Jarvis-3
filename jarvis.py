@@ -641,11 +641,31 @@ def self_prepare(request, cfg, key, use_research=True):
 
 
 def _engine():
-    """Apna video engine load karo (engine/video_engine.py)."""
+    """Apna video engine load karo - na mile to GitHub se khud laao."""
     import importlib.util
     here = os.path.dirname(os.path.abspath(SELF_PATH))
-    for cand in (os.path.join(here, "engine", "video_engine.py"),
-                 os.path.join(here, "video_engine.py")):
+    eng = os.path.join(here, "engine", "video_engine.py")
+    if not os.path.exists(eng):
+        tok = gh_token()
+        for repo in ("bhupendarsingh785/Jarvis-3", "bhupendarsingh785/jarvis"):
+            hdrs = {"User-Agent": UA, "Accept": "application/vnd.github.raw"}
+            if tok:
+                hdrs["Authorization"] = "Bearer %s" % tok
+            try:
+                req = urllib.request.Request(
+                    "https://api.github.com/repos/%s/contents/engine/video_engine.py" % repo,
+                    headers=hdrs)
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    blob = r.read()
+                if len(blob) > 1000:
+                    os.makedirs(os.path.dirname(eng), exist_ok=True)
+                    with open(eng, "wb") as f:
+                        f.write(blob)
+                    print("  (engine file download ho gayi)")
+                    break
+            except Exception:
+                continue
+    for cand in (eng, os.path.join(here, "video_engine.py")):
         if os.path.exists(cand):
             spec = importlib.util.spec_from_file_location("video_engine", cand)
             mod = importlib.util.module_from_spec(spec)
