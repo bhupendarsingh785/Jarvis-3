@@ -685,6 +685,44 @@ def _vproj(name):
     return d, slug
 
 
+def video_story_local(idea, scenes=6):
+    """Model ke bina scene plan - template se (hamesha chalta hai)."""
+    idea = (idea or "ek kahani").strip()
+    low = idea.lower()
+    setting = "gaon ka rasta"
+    env = ["ped", "mitti", "gai"]
+    if any(k in low for k in ("shehar", "city", "shahar")):
+        setting, env = "shehar ki sadak", ["sadak", "gaadi", "bheed"]
+    elif any(k in low for k in ("jungle", "ban")):
+        setting, env = "jungle", ["ped", "jaanwar", "patta"]
+    elif any(k in low for k in ("school", "vidyalaya")):
+        setting, env = "school ka maidan", ["ped", "bachche"]
+    elif any(k in low for k in ("samundar", "beach", "nadi")):
+        setting, env = "nadi ka kinara", ["paani", "ped"]
+    hero = "Ravi"
+    beats = [
+        ("subah", "dhoop", "Hero ghar se nikalta hai", "khush", "wide shot", 4,
+         "Aaj kuch naya karna hai."),
+        ("din", "saaf", "Hero raaste par chalta hai", "aasha", "tracking shot", 5,
+         "Raasta lamba hai, par manzil pata hai."),
+        ("din", "saaf", "Hero ko ek mod milta hai", "soch", "close up", 4,
+         "Yahan se kaun sa raasta?"),
+        ("shaam", "halki dhoop", "Ek dost milta hai", "khushi", "two shot", 5,
+         "Chalo, saath chalte hain."),
+        ("shaam", "saaf", "Dono mehnat karte hain", "mehnat", "medium shot", 5,
+         "Thoda aur, bas thoda aur."),
+        ("raat", "taare", "Manzil mil gayi", "jeet", "wide shot", 5,
+         "Aa gaye. Mehnat bekaar nahi gayi."),
+    ]
+    out = []
+    for i, (tm, wth, act, emo, cam, dur, line) in enumerate(beats[:scenes], 1):
+        out.append({"n": i, "setting": setting, "time": tm, "weather": wth,
+                    "characters": [{"name": hero, "action": act, "emotion": emo}],
+                    "camera": cam, "duration": dur,
+                    "dialogue": [{"who": hero, "line": line}], "env": env})
+    return {"title": idea[:60], "logline": idea, "scenes": out, "offline": True}
+
+
 def video_story(idea, cfg, key, name="", scenes=6, lang="hi"):
     """Idea -> scene-by-scene plan + shot prompts + dialogue + subtitles."""
     idea = (idea or "").strip()
@@ -707,7 +745,8 @@ def video_story(idea, cfg, key, name="", scenes=6, lang="hi"):
                         "Sirf JSON do, koi text nahi. %s\nIDEA: %s" % (ask[-400:], idea), max_tokens=1400)
         plan = extract_json(raw2)
     if not isinstance(plan, dict) or not plan.get("scenes"):
-        return False, "model ne scene plan nahi diya (net/key check karo)"
+        plan = video_story_local(idea, scenes)
+        print("  (model ne plan nahi diya - apna template plan use kar raha hoon)")
 
     write_json(os.path.join(d, "story.json"), plan)
     # shot prompts (AI video generator ke liye)
