@@ -3855,6 +3855,7 @@ def data_context(query, cfg, k=None):
 
 
 PROVIDER_STATS = {}
+VIDEO_JOBS = {}
 DECISION = {"why": "", "order": []}
 
 
@@ -4978,7 +4979,9 @@ footer{padding:9px 9px calc(9px + env(safe-area-inset-bottom));background:var(--
 .card code{background:#0e1c22;padding:1px 5px;border-radius:4px;font-size:12px}
 .card button{margin-top:12px;width:100%;padding:11px;border-radius:10px;border:none;background:var(--acc);color:#04191c;font-weight:600}
 </style></head><body>
-<header><span class="dot"></span><h1>JARVIS</h1><span class="sp"></span><button id="gear">⚙</button></header>
+<header><span class="dot"></span><h1>JARVIS</h1><span class="sp"></span>
+<a href="/videos" style="text-decoration:none;color:#e6edf3;background:#21262d;border:1px solid #30363d;border-radius:8px;padding:6px 10px;font-size:12px;margin-right:6px">🎬 Videos</a>
+<button id="gear">⚙</button></header>
 <div id="chat"></div>
 <div id="startbar" style="padding:10px 12px;background:#12212a;border-top:1px solid #1d3540;display:flex;gap:9px;align-items:center">
   <button id="startbtn" style="flex:1;padding:13px;border:none;border-radius:12px;background:#37c2c9;color:#04191c;font-weight:700;font-size:15px">🎙 Mic shuru karo (ek tap)</button>
@@ -6322,8 +6325,32 @@ nav a{color:#58a6ff;font-size:13px;text-decoration:none}
 code{background:#0d1117;padding:2px 6px;border-radius:6px;font-size:12px}
 </style></head><body>
 <header><h1>JARVIS Studio</h1><div class="sub">Videos banaiye, dekhiye, download kariye</div></header>
-<nav><a href="/">Chat</a><a href="/videos">Videos</a></nav>
-<div class="wrap">__CARDS__</div></body></html>"""
+<nav><a href="/">← Chat</a></nav>
+<div class="wrap">
+<div class="card"><h3>Naya video banao</h3>
+<input id="idea" placeholder="kahani ka idea likho…" style="width:100%;padding:12px;border-radius:10px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font-size:14px">
+<div class="row"><span id="st">Taiyar</span><button class="dl" id="go" style="border:0">Banao</button></div>
+</div>
+__CARDS__</div>
+<script>
+const go=document.getElementById('go'), idea=document.getElementById('idea'), st=document.getElementById('st');
+go.onclick=async()=>{
+  const v=idea.value.trim(); if(!v) return;
+  go.disabled=true; st.textContent='plan ban raha hai…';
+  try{
+    const r=await fetch('/makevideo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idea:v})});
+    const d=await r.json();
+    if(!d.ok){ st.textContent='fail: '+(d.error||''); go.disabled=false; return; }
+    st.textContent='render chal raha hai… (1-3 min)';
+    const t=setInterval(async()=>{
+      const s2=await (await fetch('/job?id='+d.name)).json();
+      st.textContent = s2.state==='done' ? 'ho gaya! page refresh…' : (s2.state==='error' ? 'fail: '+s2.msg : 'render: '+s2.msg);
+      if(s2.state==='done'){ clearInterval(t); setTimeout(()=>location.reload(),800); }
+      if(s2.state==='error'){ clearInterval(t); go.disabled=false; }
+    },3000);
+  }catch(e){ st.textContent='error'; go.disabled=false; }
+};
+</script></body></html>"""
             self._send(200, html.replace("__CARDS__", cards), "text/html; charset=utf-8")
 
         def _video_file(self, qs):
@@ -6358,6 +6385,13 @@ code{background:#0d1117;padding:2px 6px;border-radius:6px;font-size:12px}
             path = self.path.split("?")[0]
             if path == "/videos":
                 self._video_page()
+                return
+            if path == "/job":
+                qs = self.path.split("?", 1)[1] if "?" in self.path else ""
+                import urllib.parse as _up
+                jid = _up.parse_qs(qs).get("id", [""])[0]
+                job = VIDEO_JOBS.get(jid, {"state": "unknown", "msg": ""})
+                self._send(200, json.dumps(job))
                 return
             if path == "/video":
                 self._video_file(self.path.split("?", 1)[1] if "?" in self.path else "")
@@ -6402,6 +6436,31 @@ code{background:#0d1117;padding:2px 6px;border-radius:6px;font-size:12px}
             except Exception:
                 self._send(400, json.dumps({"error": "bad json"}))
                 return
+            if self.path == "/makevideo":
+                idea = str(body.get("idea", "")).strip()
+                if len(idea) < 5:
+                    self._send(200, json.dumps({"ok": False, "error": "idea chhota"}))
+                    return
+                slug = re.sub(r"[^a-z0-9]+", "-", idea.lower()).strip("-")[:40] or "video"
+                VIDEO_JOBS[slug] = {"state": "plan", "msg": "plan ban raha hai"}
+
+                def _mk(idea=idea, slug=slug):
+                    try:
+                        ok_s, msg_s = video_story(idea, cfg, key, name=slug)
+                        if not ok_s:
+                            VIDEO_JOBS[slug] = {"state": "error", "msg": str(msg_s)[:80]}
+                            return
+                        proj = os.path.join(VIDEO_DIR, slug)
+                        VIDEO_JOBS[slug] = {"state": "render", "msg": "frames render"}
+                        ok_r, msg_r = video_render(proj, cfg)
+                        VIDEO_JOBS[slug] = ({"state": "done", "msg": str(msg_r)[:80]} if ok_r
+                                            else {"state": "error", "msg": str(msg_r)[:80]})
+                    except Exception as exc:
+                        VIDEO_JOBS[slug] = {"state": "error", "msg": str(exc)[:80]}
+
+                threading.Thread(target=_mk, daemon=True).start()
+                self._send(200, json.dumps({"ok": True, "name": slug}))
+                return
             if self.path == "/apply":
                 if not PENDING_EDIT.get("edits"):
                     self._send(200, json.dumps({"error": "koi badlav pending nahi"}))
@@ -6416,6 +6475,29 @@ code{background:#0d1117;padding:2px 6px;border-radius:6px;font-size:12px}
                 self._send(200, json.dumps({"ok": True, "say": "Cancel kar diya"}))
                 return
             if self.path == "/chat":
+                if self.path == "/makevideo":
+                    idea = str(body.get("idea", "")).strip()
+                    if len(idea) < 5:
+                        self._send(200, json.dumps({"ok": False, "error": "idea chhota"}))
+                        return
+                    slug = re.sub(r"[^a-z0-9]+", "-", idea.lower()).strip("-")[:40] or "video"
+                    VIDEO_JOBS[slug] = {"state": "plan", "msg": "plan"}
+                    def _mk(idea=idea, slug=slug):
+                        try:
+                            ok_s, msg_s = video_story(idea, cfg, key, name=slug)
+                            if not ok_s:
+                                VIDEO_JOBS[slug] = {"state": "error", "msg": msg_s[:80]}
+                                return
+                            proj = os.path.join(VIDEO_DIR, slug)
+                            VIDEO_JOBS[slug] = {"state": "render", "msg": "frames"}
+                            ok_r, msg_r = video_render(proj, cfg)
+                            VIDEO_JOBS[slug] = ({"state": "done", "msg": msg_r[:80]} if ok_r
+                                                else {"state": "error", "msg": str(msg_r)[:80]})
+                        except Exception as exc:
+                            VIDEO_JOBS[slug] = {"state": "error", "msg": str(exc)[:80]}
+                    threading.Thread(target=_mk, daemon=True).start()
+                    self._send(200, json.dumps({"ok": True, "name": slug}))
+                    return
                 text = str(body.get("text", "")).strip()
                 if not text:
                     self._send(400, json.dumps({"error": "khaali"}))
