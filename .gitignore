@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 *.gguf
-engine/
+engine/*
+!engine/video_engine.py
 models/
 llama.log
