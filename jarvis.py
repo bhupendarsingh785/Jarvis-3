@@ -640,6 +640,39 @@ def self_prepare(request, cfg, key, use_research=True):
     return True, (note or "Badlav taiyar hai"), pend
 
 
+def _engine():
+    """Apna video engine load karo (engine/video_engine.py)."""
+    import importlib.util
+    here = os.path.dirname(os.path.abspath(SELF_PATH))
+    for cand in (os.path.join(here, "engine", "video_engine.py"),
+                 os.path.join(here, "video_engine.py")):
+        if os.path.exists(cand):
+            spec = importlib.util.spec_from_file_location("video_engine", cand)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+
+def video_render(proj_dir, cfg=None):
+    """Apne engine se frames render karo + mp4 banao."""
+    ve = _engine()
+    if not ve:
+        return False, "engine/video_engine.py nahi mila (repo se update karo)"
+    story = os.path.join(proj_dir, "story.json")
+    if not os.path.exists(story):
+        return False, "story.json nahi hai - pehle --story chalao"
+    try:
+        n, dur = ve.render_project(proj_dir, progress=lambda m: print("  render: %s" % m))
+    except Exception as exc:
+        return False, "render fail: %s" % str(exc)[:120]
+    if not have("ffmpeg"):
+        return True, ("%d frames (%0.1fs) render ho gaye. Video ke liye: pkg install -y ffmpeg "
+                      "phir --video-encode" % (n, dur))
+    ok, msg = ve.encode(proj_dir)
+    return ok, "%d frames, %.1f second | %s" % (n, dur, msg)
+
+
 VIDEO_DIR = os.path.join(os.path.expanduser("~/jarvis"), "video")
 
 
@@ -4728,6 +4761,8 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --backup-all     poora dimaag + data private repo me save
   python jarvis.py --restore-all    repo se wapas laao
   python jarvis.py --decide "sawaal"  kis dimaag se jawab dega (aur kyun)
+  python jarvis.py --make-video "kahani ka idea"  apne engine se poori video
+  python jarvis.py --render <project>          frames render + mp4
   python jarvis.py --story "kahani ka idea"     video plan (scenes, shots, dialogue, subs)
   python jarvis.py --video-voices <project>    character voices (wav)
   python jarvis.py --video-assemble <project>  clips + voice + subs -> final.mp4
@@ -7360,6 +7395,31 @@ def main(argv):
         ok, msg = self_request(text, cfg, load_key(), confirm=True)
         print(("OK: " if ok else "NAHI: ") + msg)
         return 0 if ok else 1
+    if argv[0] == "--render":
+        proj = os.path.expanduser(argv[1]) if len(argv) > 1 else ""
+        if not proj:
+            print("Use: python jarvis.py --render ~/jarvis/video/<project>")
+            return 1
+        ok_r, msg_r = video_render(proj, load_config())
+        print(("OK: " if ok_r else "FAIL: ") + msg_r)
+        return 0 if ok_r else 1
+    if argv[0] == "--make-video":
+        cfg = load_config()
+        idea = " ".join(a for a in argv[1:] if not a.startswith("--")).strip()
+        if not idea:
+            print('Use: python jarvis.py --make-video "kahani ka idea"')
+            return 1
+        print("1/3 story plan...")
+        ok_s, msg_s = video_story(idea, cfg, load_key())
+        print(msg_s)
+        if not ok_s:
+            return 1
+        proj = msg_s.split("Project: ")[1].split("\n")[0].strip()
+        print("\n2/3 frames render (apna engine)...")
+        ok_r, msg_r = video_render(proj, cfg)
+        print(msg_r)
+        print("\n3/3 ho gaya. Project: %s" % proj)
+        return 0 if ok_r else 1
     if argv[0] == "--story":
         cfg = load_config()
         idea = " ".join(a for a in argv[1:] if not a.startswith("--")).strip()
