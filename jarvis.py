@@ -6818,7 +6818,7 @@ def main(argv):
             return 1
         print("OK: update ho gaya (%d bytes). Backup: jarvis.py.bak" % len(raw_bytes))
         here = os.path.dirname(os.path.abspath(SELF_PATH))
-        extras = ("engine/video_engine.py", "scripts/cloud_collect.py",
+        extras = ("engine/video_engine.py", "engine/stock.py", "scripts/cloud_collect.py",
                   ".github/workflows/jarvis-tool.yml", ".github/workflows/collect.yml")
         got = 0
         for rel in extras:

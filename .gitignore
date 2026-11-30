@@ -3,5 +3,6 @@ __pycache__/
 *.gguf
 engine/*
 !engine/video_engine.py
+!engine/stock.py
 models/
 llama.log
