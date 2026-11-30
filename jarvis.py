@@ -6965,7 +6965,15 @@ def main(argv):
         if which not in ("pexels", "pixabay"):
             print("sirf pexels ya pixabay")
             return 1
-        cfg["%s_key" % which] = argv[2].strip()
+        kval = argv[2].strip()
+        bad = ("aapki_key", "your_key", "yourkey", "key", "test", "xxx", "<key>", "yahan",
+               "paste", "key_here", "apikey")
+        if len(kval) < 20 or any(b in kval.lower() for b in bad):
+            print("YE ASLI KEY NAHI LAGTI (%d akshar)." % len(kval))
+            print("Pexels key aisi dikhti hai: 563492ad6f91700001000001abcd...  (40+ akshar)")
+            print("Free key lo: https://www.pexels.com/api/ -> 'Get Started' -> signup -> key copy")
+            return 1
+        cfg["%s_key" % which] = kval
         cfg["stock"] = True
         save_config(cfg)
         print("OK: %s key save ho gayi - ab video me asli footage aayega" % which)
