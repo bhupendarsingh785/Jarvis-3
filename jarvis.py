@@ -640,6 +640,161 @@ def self_prepare(request, cfg, key, use_research=True):
     return True, (note or "Badlav taiyar hai"), pend
 
 
+VIDEO_DIR = os.path.join(os.path.expanduser("~/jarvis"), "video")
+
+
+def _vproj(name):
+    slug = re.sub(r"[^a-z0-9]+", "-", (name or "film").lower()).strip("-")[:40] or "film"
+    d = os.path.join(VIDEO_DIR, slug)
+    os.makedirs(d, exist_ok=True)
+    os.makedirs(os.path.join(d, "clips"), exist_ok=True)
+    os.makedirs(os.path.join(d, "voice"), exist_ok=True)
+    return d, slug
+
+
+def video_story(idea, cfg, key, name="", scenes=6, lang="hi"):
+    """Idea -> scene-by-scene plan + shot prompts + dialogue + subtitles."""
+    idea = (idea or "").strip()
+    if len(idea) < 6:
+        return False, "kahani ka idea batao"
+    d, slug = _vproj(name or idea[:24])
+    ask = ("Is idea par %d scene ka video plan banao. Har scene me: setting (jagah, samay, mausam), "
+           "characters (naam + kya kar rahe hain + bhaav), action/motion, camera (shot size + movement), "
+           "duration seconds (3-8), aur 1-2 line dialogue. "
+           "Real duniya jaisa rakho: ped-paudhe, jaanwar, gadi, bheed, roshni - jo scene me chahiye. "
+           "Sirf JSON do:\n"
+           '{"title":"...","logline":"...","scenes":[{"n":1,"setting":"...","time":"...",'
+           '"weather":"...","characters":[{"name":"...","action":"...","emotion":"..."}],'
+           '"camera":"...","duration":5,"dialogue":[{"who":"...","line":"..."}],'
+           '"env":["tree","road","crowd"]}]}\n\nIDEA: %s' % (scenes, idea))
+    raw = ask_text(cfg, key, "Tum ek film director ho. Sirf JSON dete ho.", ask, max_tokens=1600)
+    plan = extract_json(raw)
+    if not isinstance(plan, dict) or not plan.get("scenes"):
+        raw2 = ask_text(cfg, key, "Tum sirf JSON dete ho.",
+                        "Sirf JSON do, koi text nahi. %s\nIDEA: %s" % (ask[-400:], idea), max_tokens=1400)
+        plan = extract_json(raw2)
+    if not isinstance(plan, dict) or not plan.get("scenes"):
+        return False, "model ne scene plan nahi diya (net/key check karo)"
+
+    write_json(os.path.join(d, "story.json"), plan)
+    # shot prompts (AI video generator ke liye)
+    lines = ["# %s\n\n%s\n" % (plan.get("title", slug), plan.get("logline", ""))]
+    for sc in plan["scenes"]:
+        chars = ", ".join("%s %s (%s)" % (c.get("name", ""), c.get("action", ""), c.get("emotion", ""))
+                          for c in sc.get("characters", []))
+        env = ", ".join(sc.get("env") or [])
+        lines.append("## Scene %s — %ss\n" % (sc.get("n"), sc.get("duration", 5)))
+        lines.append("- **Setting:** %s | %s | %s" % (sc.get("setting", ""), sc.get("time", ""), sc.get("weather", "")))
+        lines.append("- **Characters:** %s" % chars)
+        lines.append("- **Camera:** %s" % sc.get("camera", ""))
+        lines.append("- **Environment:** %s" % env)
+        for dl in sc.get("dialogue", []):
+            lines.append("- **%s:** %s" % (dl.get("who", ""), dl.get("line", "")))
+        lines.append("\n**Shot prompt (AI video ke liye):**\n```\n%s\n```\n"
+                     % ("cinematic realistic shot, %s, %s, %s, %s, natural lighting, "
+                        "smooth camera %s, 24fps, photoreal, no text"
+                        % (sc.get("setting", ""), chars, env, sc.get("weather", ""), sc.get("camera", ""))))
+    with open(os.path.join(d, "shots.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+    # dialogue + subtitles
+    dlg, srt, t = [], [], 0.0
+    for sc in plan["scenes"]:
+        for dl in sc.get("dialogue", []):
+            line = str(dl.get("line", "")).strip()
+            if not line:
+                continue
+            dur = max(1.5, min(6.0, len(line) / 12.0))
+            dlg.append({"scene": sc.get("n"), "who": dl.get("who", "Narrator"),
+                        "line": line, "start": round(t, 2), "dur": round(dur, 2)})
+            srt.append("%d\n%s --> %s\n%s: %s\n"
+                       % (len(srt) + 1, _srt_time(t), _srt_time(t + dur), dl.get("who", ""), line))
+            t += dur
+        t += 0.4
+    write_json(os.path.join(d, "dialogue.json"), dlg)
+    with open(os.path.join(d, "subs.srt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(srt))
+    brain_add("skills", "video plan banaya: %s" % plan.get("title", slug)[:60])
+    return True, ("Project: %s\n  story.json, shots.md, dialogue.json, subs.srt\n"
+                  "  Scene: %d | Dialogue: %d line" % (d, len(plan["scenes"]), len(dlg)))
+
+
+def _srt_time(sec):
+    h = int(sec // 3600); m = int((sec % 3600) // 60); s = sec % 60
+    return "%02d:%02d:%06.3f" % (h, m, s)
+
+
+def video_voices(proj_dir, cfg, key):
+    """Har dialogue line ka voice (character ke hisaab se pitch/rate)."""
+    dlg = read_json(os.path.join(proj_dir, "dialogue.json"), [])
+    if not dlg:
+        return False, "dialogue.json nahi mila"
+    made = 0
+    for i, dl in enumerate(dlg):
+        who = str(dl.get("who", "")).lower()
+        emo = "calm"
+        for k, e in (("maa", "caring"), ("papa", "serious"), ("bachcha", "excited"),
+                     ("dost", "playful"), ("villain", "serious")):
+            if k in who:
+                emo = e
+        out = os.path.join(proj_dir, "voice", "line-%02d.wav" % (i + 1))
+        if os.path.exists(out) and os.path.getsize(out) > 1000:
+            made += 1
+            continue
+        path, err = gemini_tts(dl.get("line", ""), cfg, key, emo)
+        if path:
+            try:
+                import shutil as _sh
+                _sh.copyfile(path, out)
+                made += 1
+            except OSError:
+                pass
+    return made > 0, "%d/%d voice lines bane (voice/ folder)" % (made, len(dlg))
+
+
+def video_assemble(proj_dir, cfg=None):
+    """clips + voice + subtitles -> final.mp4 (ffmpeg)."""
+    if not have("ffmpeg"):
+        return False, "ffmpeg nahi hai: pkg install -y ffmpeg"
+    clips = sorted(f for f in os.listdir(os.path.join(proj_dir, "clips"))
+                   if f.lower().endswith((".mp4", ".mov", ".jpg", ".png")))
+    if not clips:
+        return False, "clips/ folder khaali hai (AI video se clips daalo)"
+    lst = os.path.join(proj_dir, "list.txt")
+    with open(lst, "w", encoding="utf-8") as f:
+        for c in clips:
+            f.write("file '%s'\n" % os.path.join(proj_dir, "clips", c))
+    silent = os.path.join(proj_dir, "video_silent.mp4")
+    ok, out = termux("ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst,
+                     "-vf", "scale=1080:-2,fps=24", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                     silent, timeout=280)
+    if not os.path.exists(silent):
+        return False, "ffmpeg fail: %s" % str(out)[:120]
+    voices = sorted(f for f in os.listdir(os.path.join(proj_dir, "voice")) if f.endswith(".wav"))
+    final = os.path.join(proj_dir, "final.mp4")
+    srt = os.path.join(proj_dir, "subs.srt")
+    if voices:
+        vlist = os.path.join(proj_dir, "vlist.txt")
+        with open(vlist, "w", encoding="utf-8") as f:
+            for v in voices:
+                f.write("file '%s'\n" % os.path.join(proj_dir, "voice", v))
+        aud = os.path.join(proj_dir, "voice_all.wav")
+        termux("ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", vlist, aud, timeout=200)
+        cmd = ["ffmpeg", "-y", "-i", silent]
+        if os.path.exists(aud):
+            cmd += ["-i", aud, "-c:v", "copy", "-c:a", "aac", "-shortest"]
+        if os.path.exists(srt):
+            cmd += ["-vf", "subtitles=%s" % srt]
+        cmd.append(final)
+        ok2, out2 = termux(*cmd, timeout=280)
+        if not os.path.exists(final):
+            return False, "audio/subtitle merge fail: %s" % str(out2)[:120]
+    else:
+        import shutil as _sh
+        _sh.copyfile(silent, final)
+    return True, "video ban gayi: %s (%d KB)" % (final, os.path.getsize(final) // 1024)
+
+
 def cloud_collect(topics, cfg=None, per_topic=2, wait=180):
     """GitHub Actions par data collect karo - phone par load nahi. (ok, msg)"""
     cfg = cfg or load_config()
@@ -4573,6 +4728,9 @@ USAGE = """JARVIS (Termux) - private phone assistant
   python jarvis.py --backup-all     poora dimaag + data private repo me save
   python jarvis.py --restore-all    repo se wapas laao
   python jarvis.py --decide "sawaal"  kis dimaag se jawab dega (aur kyun)
+  python jarvis.py --story "kahani ka idea"     video plan (scenes, shots, dialogue, subs)
+  python jarvis.py --video-voices <project>    character voices (wav)
+  python jarvis.py --video-assemble <project>  clips + voice + subs -> final.mp4
   python jarvis.py --ask "sawaal"    koi bhi random sawaal
   python jarvis.py --probe          har provider ko test karo (kya fail hai)
   python jarvis.py --auto-learn     ek round khud seekho (bhaav/topic/file)
@@ -7202,6 +7360,32 @@ def main(argv):
         ok, msg = self_request(text, cfg, load_key(), confirm=True)
         print(("OK: " if ok else "NAHI: ") + msg)
         return 0 if ok else 1
+    if argv[0] == "--story":
+        cfg = load_config()
+        idea = " ".join(a for a in argv[1:] if not a.startswith("--")).strip()
+        if not idea:
+            print('Use: python jarvis.py --story "ek ladka gaon se shehar aata hai"')
+            return 1
+        ok_v, msg_v = video_story(idea, cfg, load_key())
+        print(("OK:\n" if ok_v else "FAIL: ") + msg_v)
+        return 0 if ok_v else 1
+    if argv[0] == "--video-voices":
+        cfg = load_config()
+        proj = argv[1] if len(argv) > 1 else ""
+        if not proj:
+            print("Use: python jarvis.py --video-voices ~/jarvis/video/<project>")
+            return 1
+        ok_v, msg_v = video_voices(os.path.expanduser(proj), cfg, load_key())
+        print(("OK: " if ok_v else "FAIL: ") + msg_v)
+        return 0 if ok_v else 1
+    if argv[0] == "--video-assemble":
+        proj = argv[1] if len(argv) > 1 else ""
+        if not proj:
+            print("Use: python jarvis.py --video-assemble ~/jarvis/video/<project>")
+            return 1
+        ok_v, msg_v = video_assemble(os.path.expanduser(proj), load_config())
+        print(("OK: " if ok_v else "FAIL: ") + msg_v)
+        return 0 if ok_v else 1
     if argv[0] == "--cloud-collect":
         cfg = load_config()
         args_c = [a for a in argv[1:] if not a.isdigit()]
