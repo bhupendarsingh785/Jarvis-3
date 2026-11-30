@@ -6635,6 +6635,32 @@ def main(argv):
             print("FAIL write: %s" % exc)
             return 1
         print("OK: update ho gaya (%d bytes). Backup: jarvis.py.bak" % len(raw_bytes))
+        here = os.path.dirname(os.path.abspath(SELF_PATH))
+        extras = ("engine/video_engine.py", "scripts/cloud_collect.py",
+                  ".github/workflows/jarvis-tool.yml", ".github/workflows/collect.yml")
+        got = 0
+        for rel in extras:
+            for repo in repos[:2]:
+                hdrs = {"User-Agent": UA, "Accept": "application/vnd.github.raw"}
+                if tok:
+                    hdrs["Authorization"] = "Bearer %s" % tok
+                try:
+                    req = urllib.request.Request(
+                        "https://api.github.com/repos/%s/contents/%s" % (repo, rel), headers=hdrs)
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        blob = r.read()
+                    if len(blob) < 50:
+                        continue
+                    dest = os.path.join(here, rel)
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    with open(dest, "wb") as f:
+                        f.write(blob)
+                    got += 1
+                    break
+                except Exception:
+                    continue
+        if got:
+            print("  %d saathi file bhi update hui (engine/scripts/workflows)" % got)
         return 0
     if argv[0] == "--backup-all":
         cfg = load_config()
