@@ -6282,8 +6282,86 @@ def serve(cfg, port=8080):
             except Exception:
                 pass
 
+        def _video_page(self):
+            """Video app - list, play, download."""
+            base = os.path.join(os.path.expanduser("~/jarvis"), "video")
+            items = []
+            if os.path.isdir(base):
+                for name in sorted(os.listdir(base), reverse=True):
+                    fp = os.path.join(base, name, "final.mp4")
+                    if os.path.exists(fp):
+                        items.append((name, os.path.getsize(fp) // 1024))
+            cards = ""
+            for name, kb in items:
+                cards += (
+                    '<div class="card"><h3>%s</h3>'
+                    '<video controls preload="metadata" src="/video?name=%s"></video>'
+                    '<div class="row"><span>%d KB</span>'
+                    '<a class="dl" href="/video?name=%s&dl=1">Download</a></div></div>'
+                    % (name.replace("-", " "), name, kb, name))
+            if not cards:
+                cards = ('<div class="card"><p>Abhi koi video nahi. Banao:<br>'
+                         '<code>cd ~/jarvis &amp;&amp; python jarvis.py --make-video "kahani"</code></p></div>')
+            html = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1117;color:#e6edf3;
+font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px;background:#161b22;border-bottom:1px solid #30363d;position:sticky;top:0}
+h1{font-size:18px;margin:0}.sub{color:#8b949e;font-size:12px;margin-top:4px}
+.wrap{display:grid;grid-template-columns:1fr;gap:14px;padding:14px;max-width:900px;margin:0 auto}
+.card{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:12px}
+.card h3{margin:0 0 8px;font-size:15px;text-transform:capitalize}
+video{width:100%;border-radius:10px;background:#000;aspect-ratio:16/9}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:#8b949e}
+.dl{background:#238636;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600}
+.dl:active{background:#2ea043}
+nav{display:flex;gap:10px;padding:0 14px 10px;max-width:900px;margin:0 auto}
+nav a{color:#58a6ff;font-size:13px;text-decoration:none}
+code{background:#0d1117;padding:2px 6px;border-radius:6px;font-size:12px}
+</style></head><body>
+<header><h1>JARVIS Studio</h1><div class="sub">Videos banaiye, dekhiye, download kariye</div></header>
+<nav><a href="/">Chat</a><a href="/videos">Videos</a></nav>
+<div class="wrap">__CARDS__</div></body></html>"""
+            self._send(200, html.replace("__CARDS__", cards), "text/html; charset=utf-8")
+
+        def _video_file(self, qs):
+            import urllib.parse as _up
+            name = _up.parse_qs(qs).get("name", [""])[0]
+            dl = _up.parse_qs(qs).get("dl", ["0"])[0] == "1"
+            name = re.sub(r"[^a-zA-Z0-9_-]+", "", name)
+            fp = os.path.join(os.path.expanduser("~/jarvis"), "video", name, "final.mp4")
+            if not name or not os.path.exists(fp):
+                self._send(404, "video nahi mila", "text/plain; charset=utf-8")
+                return
+            size = os.path.getsize(fp)
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(size))
+            self.send_header("Accept-Ranges", "bytes")
+            if dl:
+                self.send_header("Content-Disposition",
+                                 'attachment; filename="%s.mp4"' % name)
+            self.end_headers()
+            try:
+                with open(fp, "rb") as f:
+                    while True:
+                        chunk = f.read(262144)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except Exception:
+                pass
+
         def do_GET(self):
             path = self.path.split("?")[0]
+            if path == "/videos":
+                self._video_page()
+                return
+            if path == "/video":
+                self._video_file(self.path.split("?", 1)[1] if "?" in self.path else "")
+                return
             if path in ("/", "/index.html"):
                 data = WEB_PAGE.encode("utf-8")
                 self.send_response(200)
