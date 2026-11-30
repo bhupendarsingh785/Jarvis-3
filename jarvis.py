@@ -685,6 +685,22 @@ def _vproj(name):
     return d, slug
 
 
+def ask_text_timeout(cfg, key, system, user, max_tokens=1200, timeout=12):
+    """ask_text par hard timeout - latakne se bachne ke liye."""
+    box = {"out": ""}
+
+    def _w():
+        try:
+            box["out"] = ask_text(cfg, key, system, user, max_tokens=max_tokens)
+        except Exception:
+            pass
+
+    th = threading.Thread(target=_w, daemon=True)
+    th.start()
+    th.join(timeout)
+    return box["out"] if not th.is_alive() else ""
+
+
 def video_story_local(idea, scenes=6):
     """Model ke bina scene plan - template se (hamesha chalta hai)."""
     idea = (idea or "ek kahani").strip()
@@ -738,11 +754,18 @@ def video_story(idea, cfg, key, name="", scenes=6, lang="hi"):
            '"weather":"...","characters":[{"name":"...","action":"...","emotion":"..."}],'
            '"camera":"...","duration":5,"dialogue":[{"who":"...","line":"..."}],'
            '"env":["tree","road","crowd"]}]}\n\nIDEA: %s' % (scenes, idea))
-    raw = ask_text(cfg, key, "Tum ek film director ho. Sirf JSON dete ho.", ask, max_tokens=1600)
+    _now = time.time()
+    _cool = all(PROVIDER_COOL.get(x, 0) > _now for x in ("groq", "gemini", "openrouter"))
+    raw = ""
+    _use_ai = bool(cfg.get("story_ai", False))
+    if _use_ai and cloud_ready(cfg) and not _cool:
+        raw = ask_text_timeout(cfg, key, "Tum ek film director ho. Sirf JSON dete ho.",
+                               ask, max_tokens=1600, timeout=14)
     plan = extract_json(raw)
-    if not isinstance(plan, dict) or not plan.get("scenes"):
-        raw2 = ask_text(cfg, key, "Tum sirf JSON dete ho.",
-                        "Sirf JSON do, koi text nahi. %s\nIDEA: %s" % (ask[-400:], idea), max_tokens=1400)
+    if _use_ai and (not isinstance(plan, dict) or not plan.get("scenes")):
+        raw2 = ask_text_timeout(cfg, key, "Tum sirf JSON dete ho.",
+                                "Sirf JSON do, koi text nahi. %s\nIDEA: %s" % (ask[-400:], idea),
+                                max_tokens=1400, timeout=12)
         plan = extract_json(raw2)
     if not isinstance(plan, dict) or not plan.get("scenes"):
         plan = video_story_local(idea, scenes)
@@ -7444,6 +7467,7 @@ def main(argv):
         return 0 if ok_r else 1
     if argv[0] == "--make-video":
         cfg = load_config()
+        cfg["story_ai"] = "--ai" in argv
         idea = " ".join(a for a in argv[1:] if not a.startswith("--")).strip()
         if not idea:
             print('Use: python jarvis.py --make-video "kahani ka idea"')
@@ -7461,6 +7485,7 @@ def main(argv):
         return 0 if ok_r else 1
     if argv[0] == "--story":
         cfg = load_config()
+        cfg["story_ai"] = "--ai" in argv
         idea = " ".join(a for a in argv[1:] if not a.startswith("--")).strip()
         if not idea:
             print('Use: python jarvis.py --story "ek ladka gaon se shehar aata hai"')
