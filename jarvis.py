@@ -178,7 +178,7 @@ DEFAULT_CONFIG = {
     "brain": "gemini",           # gemini | local  (local = phone me hi model, zero internet, zero paisa)
     "local_model": "",          # khaali = <folder>/models/model.gguf
     "llama_port": 8090,          # llama-server ka port (panel 8080 par rehta hai)
-    "n_ctx": 4096,
+    "n_ctx": 512,
     "data_dir": "~/jarvis/data", # aapka data yahan rakho - .txt .md .csv .json .srt .pdf
     "rag_top": 4,                # ek jawab me data ke kitne hisse padhe
     "stt_lang": "hi",            # sunne ki bhasha (hi = Hindi/Hinglish, en = English)
@@ -1284,6 +1284,27 @@ def load_config():
         cfg["groq_model"] = "llama-3.3-70b-versatile"
         changed = True
         log("groq model theek kiya: %s" % cfg["groq_model"])
+    lm = str(cfg.get("local_model") or "").strip()
+    if lm and not os.path.exists(os.path.expanduser(lm)):
+        cfg["local_model"] = ""
+        changed = True
+        log("local_model hataaya (file nahi mili: %s)" % lm[:40])
+    try:
+        nctx = int(cfg.get("n_ctx", 512))
+    except (TypeError, ValueError):
+        nctx = 512
+    if nctx > 1024:
+        cfg["n_ctx"] = 512
+        changed = True
+        log("n_ctx 512 kiya (phone par tez chalega)")
+    try:
+        lp = int(cfg.get("llama_port", 8090))
+    except (TypeError, ValueError):
+        lp = 8090
+    if lp == 8080:
+        cfg["llama_port"] = 8090
+        changed = True
+        log("llama_port 8090 kiya (panel 8080 par hai)")
     for k in ("pexels_key", "pixabay_key"):
         v = str(cfg.get(k) or "").strip()
         if v and (len(v) < 20 or any(b in v.lower() for b in BAD_KEY_HINTS)):
