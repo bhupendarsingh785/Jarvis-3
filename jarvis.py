@@ -4182,7 +4182,15 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
             last_err = "%s: %s" % (prov, exc)
             LAST_PROVIDER["trace"].append((prov, time.time() - t_prov, "fail"))
             log("provider %s fail: %s" % (prov, exc))
-    # local model (offline dimaag) - cloud fail hone par
+    # aakhri raasta 1: open web (local se tez aur behtar)
+    txt, used = web_fallback(text_part, cfg, budget=8.0)
+    if txt:
+        LAST_PROVIDER["name"] = "web"
+        say = "Internet se mila Boss: " + txt
+        if used:
+            say += " (source: %s)" % used[0]["url"][:80]
+        return {"say": say[:700], "do": []}
+    # aakhri raasta 2: local model (offline)
     if cfg.get("allow_local", True):
         try:
             res_l = ask_local(cfg, mem, user_part, extra)
@@ -4191,14 +4199,6 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
                 return res_l
         except Exception as exc:
             log("local fallback fail: %s" % exc)
-    # aakhri raasta: open web se jawab (koi API nahi)
-    txt, used = web_fallback(text_part)
-    if txt:
-        LAST_PROVIDER["name"] = "web"
-        say = "Internet se mila Boss: " + txt
-        if used:
-            say += " (source: %s)" % used[0]["url"][:80]
-        return {"say": say[:700], "do": []}
     return {"say": "Sabhi brain fail ho gaye (%s). Doctor chalao: python jarvis.py --doctor"
                    % (last_err or "koi provider available nahi"), "do": []}
 
@@ -6759,9 +6759,10 @@ def main(argv):
             print("Use: python jarvis.py --brain auto|local|gemini")
             return 1
         if want in ("auto", "hybrid"):
-            cfg.update({"brain": "auto", "providers": "gemini,groq,openrouter,local",
-                        "allow_local": True, "race": True, "web_fallback": True,
-                        "turn_budget": 15, "ui_timeout": 20, "local_timeout": 20})
+            cfg.update({"brain": "auto", "providers": "gemini,groq,openrouter",
+                        "allow_local": False, "race": True, "web_fallback": True,
+                        "turn_budget": 12, "ui_timeout": 16, "local_timeout": 20,
+                        "provider_timeout": 8})
             save_config(cfg)
             print("Brain = auto (local + API + web, khud decide karega)")
             if len(argv) > 2:
