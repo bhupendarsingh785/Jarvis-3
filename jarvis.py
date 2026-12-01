@@ -6779,6 +6779,15 @@ def main(argv):
         cfg["brain"] = want
         save_config(cfg)
         print("Brain = %s" % want)
+        if len(argv) > 2 and argv[2] == "--ask":
+            q = " ".join(argv[3:]).strip()
+            if q:
+                t0 = time.time()
+                say = handle_turn(q, cfg, load_memory(), load_key(), heard_text=q)
+                print("\nJarvis: %s" % say)
+                print("  [%.1f second | %s]" % (time.time() - t0,
+                                                LAST_PROVIDER.get("name", "?")))
+        return 0
         if want == "local":
             model = local_model_path(cfg)
             print("  model : %s %s" % (model, "" if os.path.exists(model) else "(abhi nahi hai - bash setup_local.sh)"))
