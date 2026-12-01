@@ -3476,7 +3476,7 @@ LAST_PROVIDER = {"name": "", "trace": []}
 
 
 BAD_MODELS = ("allam", "whisper", "tts", "guard", "embed", "playai", "distil-whisper")
-GROQ_GOOD = ("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-20b",
+GROQ_GOOD = ("llama-3.1-8b-instant", "llama-3.3-70b-versatile", "openai/gpt-oss-20b",
              "qwen/qwen3-32b", "llama3-70b-8192",
              "llama3-8b-8192", "qwen/qwen3-32b", "openai/gpt-oss-20b", "openai/gpt-oss-120b",
              "gemma2-9b-it", "mixtral-8x7b-32768")
@@ -3593,7 +3593,9 @@ def openai_chat(provider, messages, cfg, key, timeout=None):
         "openrouter": "meta-llama/llama-3.3-70b-instruct:free",
         "mistral": "mistral-small-latest",
     }[provider]
-    payload = {"model": model, "messages": messages, "temperature": 0.7, "max_tokens": 400}
+    payload = {"model": model, "messages": messages, "temperature": 0.7, "max_tokens": 800}
+    if "gpt-oss" in str(model).lower() or "qwen3" in str(model).lower():
+        payload["reasoning_effort"] = "low"
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), method="POST",
                                  headers={"Content-Type": "application/json",
                                           "User-Agent": UA,
@@ -4236,8 +4238,11 @@ def ask_gemini(cfg, mem, user_part, key, extra=None):
     if extra:
         contents.append({"role": "user", "parts": [{"text": extra}]})
 
+    _sp = system_prompt(cfg, mem)
+    if len(_sp) > 2500:
+        _sp = _sp[:2500] + "\n\n(chhota rakho)"
     payload = {
-        "systemInstruction": {"parts": [{"text": system_prompt(cfg, mem)}]},
+        "systemInstruction": {"parts": [{"text": _sp}]},
         "contents": contents,
         "generationConfig": {
             "temperature": 0.7,
