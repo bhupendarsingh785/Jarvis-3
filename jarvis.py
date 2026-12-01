@@ -3630,6 +3630,9 @@ def list_models(key):
     return out, data
 
 
+_MODEL_CACHE = {}
+
+
 def pick_model(key, cfg):
     if cfg.get("model"):
         return cfg["model"]
@@ -4238,21 +4241,28 @@ def ask_gemini(cfg, mem, user_part, key, extra=None):
             "responseMimeType": "application/json",
         },
     }
-    model = pick_model(key, cfg)
-    gtimeout = int(cfg.get("provider_timeout", 25))
+    model = _MODEL_CACHE.get("m") or pick_model(key, cfg)
+    _MODEL_CACHE["m"] = model
+    gtimeout = int(cfg.get("provider_timeout", 9))
     resp = api_call("/models/%s:generateContent" % model, payload, key=key, timeout=gtimeout)
     if "_error" in resp and "503" in str(resp.get("_error", "")):
         time.sleep(1)
         resp = api_call("/models/%s:generateContent" % model, payload, key=key, timeout=gtimeout)
     if "_error" in resp:
-        # model purana ho gaya ho sakta hai - dobara chuno
+        # model purana ho gaya ho sakta hai - dobara chuno (timeout ke saath)
         cfg["model"] = ""
         save_config(cfg)
         model = pick_model(key, cfg)
-        resp = api_call("/models/%s:generateContent" % model, payload, key=key)
+        resp = api_call("/models/%s:generateContent" % model, payload, key=key, timeout=gtimeout)
     if "_error" in resp:
+        PROVIDER_COOL["gemini"] = time.time() + 300
         return None
-    return extract_json(model_text(resp)) or {"say": strip_markdown(model_text(resp))[:300], "do": []}
+    txt = model_text(resp)
+    if not str(txt or "").strip():
+        PROVIDER_COOL["gemini"] = time.time() + 300
+        log("gemini khaali - 5 min ke liye band")
+        return None
+    return extract_json(txt) or {"say": strip_markdown(txt)[:300], "do": []}
 
 
 def briefing(cfg, mem, key):
