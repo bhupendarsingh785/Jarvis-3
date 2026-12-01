@@ -4111,9 +4111,13 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
         PROVIDER_COOL.clear()
         active = order
     for prov in active:
-        if time.time() > deadline and prov != "local":
+        _rem = deadline - time.time()
+        if _rem < 2 and prov != "local":
             log("budget khatam - %s skip" % prov)
-            continue
+            break
+        if prov != "local":
+            # har provider ko sirf bacha hua time do (kabhi 8s se zyada nahi)
+            cfg["provider_timeout"] = max(2.0, min(8.0, _rem))
         t_prov = time.time()
         try:
             if prov == "local":
@@ -6769,7 +6773,7 @@ def main(argv):
             print("Use: python jarvis.py --brain auto|local|gemini")
             return 1
         if want in ("auto", "hybrid"):
-            cfg.update({"brain": "auto", "providers": "gemini,groq,openrouter",
+            cfg.update({"brain": "auto", "providers": "groq,gemini,openrouter",
                         "allow_local": False, "race": True, "web_fallback": True,
                         "turn_budget": 12, "ui_timeout": 16, "local_timeout": 20,
                         "provider_timeout": 8})
