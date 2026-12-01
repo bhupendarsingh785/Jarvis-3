@@ -4182,6 +4182,15 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
             last_err = "%s: %s" % (prov, exc)
             LAST_PROVIDER["trace"].append((prov, time.time() - t_prov, "fail"))
             log("provider %s fail: %s" % (prov, exc))
+    # local model (offline dimaag) - cloud fail hone par
+    if cfg.get("allow_local", True):
+        try:
+            res_l = ask_local(cfg, mem, user_part, extra)
+            if isinstance(res_l, dict) and res_l.get("say"):
+                LAST_PROVIDER["name"] = "local"
+                return res_l
+        except Exception as exc:
+            log("local fallback fail: %s" % exc)
     # aakhri raasta: open web se jawab (koi API nahi)
     txt, used = web_fallback(text_part)
     if txt:
@@ -4197,7 +4206,13 @@ def ask_remote(cfg, mem, user_part, key, extra=None):
 def ask_model(cfg, mem, user_part, key, extra=None):
     """Ek turn: user_part (text ya inline audio) -> model JSON."""
     if cfg.get("brain") == "local":
-        return ask_local(cfg, mem, user_part, extra)
+        res = ask_local(cfg, mem, user_part, extra)
+        if isinstance(res, dict) and res.get("say"):
+            return res
+        # local fail -> API/web try karo (takraav nahi, fallback)
+        if cfg.get("allow_fallback", True):
+            return ask_remote(cfg, mem, user_part, key, extra)
+        return res
     return ask_remote(cfg, mem, user_part, key, extra)
 
 
@@ -6740,9 +6755,27 @@ def main(argv):
     if argv[0] == "--brain":
         cfg = load_config()
         want = (argv[1] if len(argv) > 1 else "").strip().lower()
-        if want not in ("local", "gemini"):
-            print("Use: python jarvis.py --brain local   |   --brain gemini")
+        if want not in ("local", "gemini", "auto", "hybrid"):
+            print("Use: python jarvis.py --brain auto|local|gemini")
             return 1
+        if want in ("auto", "hybrid"):
+            cfg.update({"brain": "auto", "providers": "gemini,groq,openrouter,local",
+                        "allow_local": True, "race": True, "web_fallback": True,
+                        "turn_budget": 15, "ui_timeout": 20, "local_timeout": 20})
+            save_config(cfg)
+            print("Brain = auto (local + API + web, khud decide karega)")
+            if len(argv) > 2:
+                rest = argv[2:]
+                if rest[0] == "--ask":
+                    q = " ".join(rest[1:]).strip()
+                    if q:
+                        t0 = time.time()
+                        say = handle_turn(q, cfg, load_memory(), load_key(), heard_text=q)
+                        print("\nJarvis: %s" % say)
+                        print("  [%.1f second | %s]" % (time.time() - t0,
+                                                        LAST_PROVIDER.get("name", "?")))
+                        return 0
+            return 0
         cfg["brain"] = want
         save_config(cfg)
         print("Brain = %s" % want)
