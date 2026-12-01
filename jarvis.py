@@ -4240,9 +4240,8 @@ def ask_gemini(cfg, mem, user_part, key, extra=None):
         "systemInstruction": {"parts": [{"text": system_prompt(cfg, mem)}]},
         "contents": contents,
         "generationConfig": {
-            "temperature": 0.65,
-            "maxOutputTokens": 300,
-            "responseMimeType": "application/json",
+            "temperature": 0.7,
+            "maxOutputTokens": 600,
         },
     }
     model = _MODEL_CACHE.get("m") or pick_model(key, cfg)
@@ -4262,6 +4261,11 @@ def ask_gemini(cfg, mem, user_part, key, extra=None):
         PROVIDER_COOL["gemini"] = time.time() + 300
         return None
     txt = model_text(resp)
+    if not str(txt or "").strip():
+        log("gemini khaali - bina system prompt try")
+        payload.pop("systemInstruction", None)
+        resp2 = api_call("/models/%s:generateContent" % model, payload, key=key, timeout=gtimeout)
+        txt = model_text(resp2) if "_error" not in resp2 else ""
     if not str(txt or "").strip():
         PROVIDER_COOL["gemini"] = time.time() + 300
         log("gemini khaali - 5 min ke liye band")
@@ -6773,7 +6777,7 @@ def main(argv):
             print("Use: python jarvis.py --brain auto|local|gemini")
             return 1
         if want in ("auto", "hybrid"):
-            cfg.update({"brain": "auto", "providers": "groq,gemini,openrouter",
+            cfg.update({"brain": "auto", "providers": "gemini,openrouter,groq",
                         "allow_local": False, "race": True, "web_fallback": True,
                         "turn_budget": 12, "ui_timeout": 16, "local_timeout": 20,
                         "provider_timeout": 8})
